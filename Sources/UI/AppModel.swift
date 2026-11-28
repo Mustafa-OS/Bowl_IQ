@@ -178,6 +178,27 @@ final class AppModel {
         HistoryStore.save(history)
     }
 
+    /// Every speed the app knows about: the demo feed plus your own.
+    var knownSpeeds: [Int] { Clubs.posts.map(\.speedMPH) + history.map(\.speedMPH) }
+
+    /// Where a clip places among them. Honest about its scope — this is the
+    /// set the app has, not a national ladder.
+    func rank(of item: ClipItem) -> Int {
+        Leaderboard.rank(of: item.speedMPH,
+                         among: knownSpeeds.filter { $0 != item.speedMPH } + [item.speedMPH])
+    }
+
+    /// The feed, as cards. Seed counts belong to the demo clips so the rail
+    /// is not three zeroes; your own clips start where they really are.
+    func feedItems() -> [ClipItem] {
+        let seeds = [412, 168, 91]
+        let posts = Clubs.posts.enumerated().compactMap { index, post in
+            post.item(seedLikes: seeds.indices.contains(index) ? seeds[index] : 0)
+        }
+        let mine = history.map { $0.item(bowler: "You", club: "Your clips") }
+        return (mine + posts).sorted { $0.speedMPH > $1.speedMPH }
+    }
+
     func deleteHistory(_ entry: HistoryEntry) {
         history.removeAll { $0.id == entry.id }
         HistoryStore.save(history)
