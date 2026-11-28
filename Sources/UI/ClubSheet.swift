@@ -168,7 +168,13 @@ struct PostCard: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(Color.hairline, lineWidth: 1)
         }
-        .task { start() }
+        .task {
+            start()
+            if ProcessInfo.processInfo.arguments.contains("-share") {
+                try? await Task.sleep(for: .milliseconds(500))
+                share()
+            }
+        }
         .onDisappear { player?.pause() }
         .sheet(item: $sharing) { ShareSheet(items: [$0.url]) }
     }
@@ -206,7 +212,8 @@ struct PostCard: View {
         guard let url = post.videoURL else { return }
         exporting = true
         Task {
-            await model.exportShareClip(url: url, archiveName: post.clipID) { made in
+            await model.exportShareClip(url: url, archiveName: post.clipID,
+                                        credit: Clubs.club(post.clubID)?.name) { made in
                 exporting = false
                 if let made { sharing = SharePayload(url: made) }
             }

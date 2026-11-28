@@ -44,7 +44,7 @@ struct HomeView: View {
     private var masthead: some View {
         VStack(alignment: .leading, spacing: 10) {
             ReleaseMark(pose: model.heroPose)
-                .frame(height: 180)
+                .frame(height: 250)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 10)
 
@@ -133,7 +133,7 @@ struct ReleaseMark: View {
         Canvas { context, size in
             guard let pose else { return }
             Pose3DFigure.draw(pose: pose, bowlingSide: .right, yaw: yaw, pitch: 0.1,
-                              in: &context, size: size, scale: Double(size.height) * 0.34,
+                              in: &context, size: size, scale: Double(size.height) * 0.40,
                               showsGround: false)
         }
         .task {
