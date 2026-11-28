@@ -51,6 +51,8 @@ final class NetsSession: NSObject {
     private(set) var justDetected = false
     /// The most recent landmarks, for the live overlay.
     private(set) var livePose: PoseFrame?
+    /// Where the bowling hand has just been, for the overlay's trail.
+    private(set) var handTrail: [CGPoint] = []
     private(set) var cameraReady = false
     private(set) var problem: String?
 
@@ -150,6 +152,14 @@ final class NetsSession: NSObject {
         Task.detached { session.stopRunning() }
     }
 
+    private func track(_ frame: PoseFrame) {
+        livePose = frame
+        if let wrist = frame.point(arm.wrist(), minConfidence: 0.3) {
+            handTrail.append(wrist)
+            if handTrail.count > PoseTelestration.trailFrames { handTrail.removeFirst() }
+        }
+    }
+
     // MARK: - Detection
 
     private func note(_ delivery: DeliveryDetector.Delivery) {
@@ -238,7 +248,7 @@ final class NetsSession: NSObject {
 
         replaySource = clip
         for frame in clip.frames {
-            livePose = frame
+            track(frame)
             if let delivery = detector.observe(frame) { note(delivery) }
             // Loosely real time, so the overlay and the flash are watchable.
             try? await Task.sleep(for: .milliseconds(8))
@@ -294,7 +304,7 @@ extension NetsSession: AVCaptureVideoDataOutputSampleBufferDelegate {
 
         Task { @MainActor [weak self] in
             guard let self, self.stage == .running else { return }
-            self.livePose = frame
+            self.track(frame)
             if let delivery = self.detector.observe(frame) { self.note(delivery) }
         }
     }
