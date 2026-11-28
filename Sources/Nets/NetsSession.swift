@@ -1,3 +1,4 @@
+import ActivityKit
 import AVFoundation
 import Observation
 import SwiftUI
@@ -55,6 +56,9 @@ final class NetsSession: NSObject {
     private(set) var handTrail: [CGPoint] = []
     private(set) var cameraReady = false
     private(set) var problem: String?
+    /// What ActivityKit said, so a session can show whether the Lock Screen
+    /// is actually carrying it rather than failing silently.
+    private(set) var activityNote: String?
 
     var ballsInOver = 6
     var fastestMPH: Int? { balls.compactMap(\.speedMPH).max() }
@@ -66,7 +70,6 @@ final class NetsSession: NSObject {
     private let movieOutput = AVCaptureMovieFileOutput()
     private let frameOutput = AVCaptureVideoDataOutput()
     private let frameQueue = DispatchQueue(label: "uk.bowliq.nets.frames")
-    private let speaker = AVSpeechSynthesizer()
 
     private var detector: DeliveryDetector
     private var sessionURL: URL?
@@ -78,6 +81,12 @@ final class NetsSession: NSObject {
     private var orientation: CGImagePropertyOrientation = .right
     private let stature: Double
     private let arm: Side
+    /// The activity's id rather than the activity. `Activity` is not
+    /// Sendable and its `update`/`end` are nonisolated, so holding one here
+    /// and calling either is a send the compiler refuses. Holding the id and
+    /// looking the activity up inside the nonisolated call keeps it in one
+    /// isolation domain throughout.
+    private var activityID: String?
 
     init(arm: Side, statureCM: Double) {
         self.arm = arm
@@ -137,7 +146,74 @@ final class NetsSession: NSObject {
         detector = DeliveryDetector(arm: arm)
         balls = []
         stage = .running
+        startActivity()
         movieOutput.startRecording(to: url, recordingDelegate: self)
+    }
+
+    // MARK: - Live Activity
+    //
+    // The phone is propped at the side of the net and the bowler is at their
+    // mark. The Lock Screen is the only part of it they can see from there.
+
+    private func startActivity() {
+        guard activityID == nil else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            activityNote = "Live Activities are switched off for BowlIQ."
+            noteForTests()
+            return
+        }
+        let attributes = NetsAttributes(club: "the nets")
+        let state = NetsAttributes.ContentState(balls: 0, lastMPH: nil, fastestMPH: nil)
+        do {
+            activityID = try Activity.request(attributes: attributes,
+                                              content: .init(state: state, staleDate: nil)).id
+            activityNote = "Live Activity running"
+        } catch {
+            activityNote = "Live Activity refused: \(error.localizedDescription)"
+        }
+        noteForTests()
+    }
+
+    /// Tell both second screens — the Lock Screen and the wrist — where the
+    /// session is. They want the same three numbers, so they are sent from
+    /// one place and cannot drift apart.
+    private func updateActivity(finished: Bool = false) {
+        WatchBridge.shared.send(NetsSnapshot(balls: balls.count,
+                                             lastMPH: lastSpeedMPH,
+                                             fastestMPH: fastestMPH,
+                                             finished: finished))
+
+        guard let id = activityID else { return }
+        let state = NetsAttributes.ContentState(balls: balls.count,
+                                                lastMPH: lastSpeedMPH,
+                                                fastestMPH: fastestMPH,
+                                                finished: finished)
+        if finished { activityID = nil }
+        Task { await Self.push(id: id, state: state, finished: finished) }
+    }
+
+    /// Leave the activity's status somewhere a test can read it, since the
+    /// live screen is only up for as long as the session is.
+    private func noteForTests() {
+        guard ProcessInfo.processInfo.arguments.contains("-nets") else { return }
+        try? (activityNote ?? "none").write(
+            to: FileManager.default.temporaryDirectory.appendingPathComponent("activity.txt"),
+            atomically: true, encoding: .utf8)
+    }
+
+    nonisolated private static func push(id: String,
+                                         state: NetsAttributes.ContentState,
+                                         finished: Bool) async {
+        guard let activity = Activity<NetsAttributes>.activities
+            .first(where: { $0.id == id }) else { return }
+        if finished {
+            // Leave the summary up for ten minutes: long enough to read
+            // walking off, short enough not to linger all evening.
+            await activity.end(.init(state: state, staleDate: nil),
+                               dismissalPolicy: .after(.now.addingTimeInterval(600)))
+        } else {
+            await activity.update(.init(state: state, staleDate: nil))
+        }
     }
 
     func stop() {
@@ -165,6 +241,7 @@ final class NetsSession: NSObject {
     private func note(_ delivery: DeliveryDetector.Delivery) {
         let ball = NetsBall(number: delivery.number, releaseTime: delivery.releaseTime)
         balls.append(ball)
+        updateActivity()
         withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { justDetected = true }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
@@ -182,6 +259,7 @@ final class NetsSession: NSObject {
             ball.clipURL = clip
             await measure(ball)
         }
+        updateActivity(finished: true)
         stage = .done
     }
 
@@ -210,16 +288,7 @@ final class NetsSession: NSObject {
         ball.analysis = analysis
         ball.speedMPH = Int(mph.rounded())
         lastSpeedMPH = ball.speedMPH
-        announce(ball.speedMPH ?? 0)
-    }
-
-    /// Say it out loud. The bowler is twenty yards away with their back
-    /// turned, walking to their mark — a number on a screen is no use to them.
-    private func announce(_ mph: Int) {
-        let utterance = AVSpeechUtterance(string: "\(mph) miles an hour")
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-GB")
-        utterance.rate = 0.48
-        speaker.speak(utterance)
+        updateActivity()
     }
 
     // MARK: - Replay, for testing without bowling
@@ -234,6 +303,9 @@ final class NetsSession: NSObject {
         stage = .running
         balls = []
         detector = DeliveryDetector(arm: arm)
+        // A replayed session is still a session: it gets the Live Activity
+        // too, which is also the only way to see one without going to the nets.
+        startActivity()
 
         let clip: PoseExtractor.Clip
         if let archived = archiveName.flatMap(ClipArchive.bundled)?.clip {
@@ -268,6 +340,7 @@ final class NetsSession: NSObject {
             ball.clipURL = clip
             await measure(ball)
         }
+        updateActivity(finished: true)
         stage = .done
     }
 }

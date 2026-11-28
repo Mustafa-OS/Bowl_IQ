@@ -1,7 +1,7 @@
 name: BowlIQ
 options:
   bundleIdPrefix: uk.bowliq
-  deploymentTarget: { iOS: "18.0" }
+  deploymentTarget: { iOS: "18.0", watchOS: "11.0" }
   createIntermediateGroups: true
 
 settings:
@@ -39,9 +39,63 @@ targets:
           Nothing is uploaded.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSSupportsLiveActivities: true
+    dependencies:
+      - target: BowlIQWidget
+        embed: true
+      - target: BowlIQWatch
+        embed: true
+        codeSign: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: uk.bowliq.ios
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
+
+  # The Live Activity lives in its own binary, so the three files it needs —
+  # the shared state, the theme and the activity itself — are compiled into
+  # both targets rather than duplicated.
+  BowlIQWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Sources/Shared
+      - path: Sources/UI/Theme.swift
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: BowlIQ
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.bowliq.ios.widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # The watch app. It shares exactly one file with the phone — the snapshot
+  # that crosses between them — and nothing else: Theme is built against
+  # iOS's UIKit, and ActivityKit does not exist on watchOS, so neither can
+  # come along.
+  BowlIQWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch
+      - path: Sources/Shared/NetsSnapshot.swift
+      - path: Sources/Shared/WatchSessionView.swift
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: BowlIQ
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: uk.bowliq.ios
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.bowliq.ios.watchkitapp
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES

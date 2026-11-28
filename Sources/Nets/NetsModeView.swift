@@ -158,6 +158,11 @@ struct NetsModeView: View {
 
     private func controls(_ session: NetsSession) -> some View {
         VStack(spacing: Space.md) {
+            if let note = session.activityNote {
+                Label(note, systemImage: "lock.iphone")
+                    .font(.caption)
+                    .foregroundStyle(Color.tan)
+            }
             if let problem = session.problem {
                 Text(problem)
                     .font(.caption)
@@ -207,7 +212,7 @@ struct NetsSummaryView: View {
                     Text("Your over")
                         .font(.hero)
                         .foregroundStyle(Color.textPrimary)
-                    Text("\(session.balls.count) deliveries"
+                    Text("^[\(session.balls.count) delivery](inflect: true)"
                          + (session.fastestMPH.map { ", fastest \($0) mph" } ?? ""))
                         .font(.subheadline)
                         .foregroundStyle(Color.textSecondary)
