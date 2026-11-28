@@ -1,0 +1,97 @@
+import Foundation
+import Observation
+import SwiftUI
+
+@Observable
+final class AppModel {
+    enum Stage: Equatable {
+        case home
+        case analysing(name: String)
+        case results
+        case failed(String)
+    }
+
+    private(set) var stage: Stage = .home
+    private(set) var progress: Double = 0
+    private(set) var analysis: Analysis?
+
+    /// The bowler's height is the ruler every distance is measured against,
+    /// so it is the one thing the app asks for. Defaulted to the average adult
+    /// male height in the UK so nothing blocks a first run.
+    var statureCM: Double = 178 {
+        didSet { UserDefaults.standard.set(statureCM, forKey: "statureCM") }
+    }
+
+    private let extractor = PoseExtractor()
+
+    init() {
+        let saved = UserDefaults.standard.double(forKey: "statureCM")
+        if saved > 100 { statureCM = saved }
+
+        // Demo and screenshot deep-link: -sample <id> analyses a bundled clip
+        // on launch so a run can land straight on the results.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-sample"), i + 1 < args.count,
+           let sample = Self.samples.first(where: { $0.id == args[i + 1] }),
+           let url = sample.url {
+            Task { @MainActor in
+                self.analyse(url: url, name: sample.title, archiveName: sample.id)
+            }
+        }
+    }
+
+    /// Clips that ship with the app, so there is always something to run even
+    /// with no signal and nothing in the camera roll.
+    struct Sample: Identifiable, Hashable {
+        let id: String
+        let title: String
+        let subtitle: String
+        var url: URL? { Bundle.main.url(forResource: id, withExtension: "mp4") }
+    }
+
+    static let samples: [Sample] = [
+        .init(id: "hatfield", title: "Seam up, side-on",
+              subtitle: "Club quick, filmed from square"),
+        .init(id: "parry", title: "Left-arm spin",
+              subtitle: "Filmed from the boundary"),
+    ]
+
+    func analyse(url: URL, name: String, archiveName: String? = nil) {
+        stage = .analysing(name: name)
+        progress = 0
+        let stature = statureCM / 100
+
+        Task {
+            do {
+                let clip: PoseExtractor.Clip
+                if let archived = archiveName.flatMap(ClipArchive.bundled)?.clip {
+                    // A sample whose landmarks were extracted earlier by this
+                    // same pipeline. Opens instantly, and keeps the app usable
+                    // in the Simulator, where Vision's body pose does not run.
+                    clip = archived
+                    progress = 1
+                } else {
+                    clip = try await extractor.extract(url: url) { [weak self] value in
+                        Task { @MainActor in self?.progress = value }
+                    }
+                }
+                guard let result = Analyser.analyse(clip: clip, url: url, name: name,
+                                                    statureMetres: stature) else {
+                    stage = .failed("Couldn't read enough of the bowler to measure anything. "
+                                    + "The whole body needs to be in shot.")
+                    return
+                }
+                analysis = result
+                stage = .results
+            } catch {
+                stage = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func reset() {
+        analysis = nil
+        progress = 0
+        stage = .home
+    }
+}

@@ -1,0 +1,280 @@
+import AVFoundation
+import CoreGraphics
+import CoreImage
+import Foundation
+import UIKit
+
+/// Burns the analysis into a vertical clip you can post.
+///
+/// This is the loop the whole app turns on. A club bowler has no idea how fast
+/// they bowl and no way to show anyone — so the output is not a report, it is
+/// a nine-by-sixteen clip with their own release frame, their own skeleton and
+/// one big number, ready for the share sheet.
+///
+/// Rendered frame by frame rather than with a Core Animation overlay: the
+/// skeleton has to change every frame, and hand-drawing each one is both
+/// simpler to reason about and exact.
+enum VideoExport {
+
+    static let width = 1080
+    static let height = 1920
+    /// Seconds of clip kept either side of release.
+    static let leadIn = 1.6
+    static let leadOut = 1.1
+    /// Posted clips of a delivery want to be slow enough to see.
+    static let slowdown = 2.0
+
+    static func render(analysis: Analysis,
+                       progress: @MainActor @escaping (Double) -> Void) async -> URL? {
+        let kin = analysis.kinematics
+        let asset = AVURLAsset(url: analysis.videoURL)
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let reader = try? AVAssetReader(asset: asset) else { return nil }
+
+        let releaseTime = kin.time(analysis.moments.release)
+        let start = max(releaseTime - leadIn, 0)
+        let end = min(releaseTime + leadOut, kin.time(kin.frameCount - 1))
+        reader.timeRange = CMTimeRange(
+            start: CMTime(seconds: start, preferredTimescale: 600),
+            duration: CMTime(seconds: max(end - start, 0.5), preferredTimescale: 600))
+
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        reader.add(output)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bowliq-\(Int(Date().timeIntervalSince1970)).mp4")
+        try? FileManager.default.removeItem(at: url)
+        guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return nil }
+
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 9_000_000],
+        ])
+        input.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: input,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+            ])
+        guard writer.canAdd(input) else { return nil }
+        writer.add(input)
+
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+        reader.startReading()
+
+        let painter = Painter(analysis: analysis, width: width, height: height)
+        let ciContext = CIContext()
+        let expected = max(Int((end - start) * kin.fps), 1)
+        var written = 0
+
+        while let sample = output.copyNextSampleBuffer() {
+            guard let source = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            let frameIndex = min(max(Int((time * kin.fps).rounded()), 0), kin.frameCount - 1)
+
+            guard let pool = adaptor.pixelBufferPool else { break }
+            var target: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &target)
+            guard let target else { break }
+
+            painter.draw(source: source, poseFrame: frameIndex,
+                         into: target, ciContext: ciContext)
+
+            // Stretch the timeline to slow the delivery down.
+            let presentation = CMTime(seconds: (time - start) * slowdown,
+                                      preferredTimescale: 600)
+            while !input.isReadyForMoreMediaData {
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            adaptor.append(target, withPresentationTime: presentation)
+
+            written += 1
+            if written % 3 == 0 {
+                let value = min(Double(written) / Double(expected), 1)
+                await progress(value)
+            }
+        }
+
+        input.markAsFinished()
+        await writer.finishWriting()
+        await progress(1)
+        return writer.status == .completed ? url : nil
+    }
+}
+
+/// Draws one output frame: the clip, the telestration, and the numbers.
+private extension CGRect {
+    /// Core Graphics draws with y up; text is laid out with y down. This is
+    /// the same edge, expressed in the other one's terms.
+    func maxYInFlippedSpace(height: CGFloat) -> CGFloat { height - minY }
+}
+
+private final class Painter {
+    let analysis: Analysis
+    let width: Int
+    let height: Int
+    /// Where the video sits inside the vertical frame.
+    let videoRect: CGRect
+
+    init(analysis: Analysis, width: Int, height: Int) {
+        self.analysis = analysis
+        self.width = width
+        self.height = height
+        let aspect = CGFloat(analysis.kinematics.aspect)
+        // Full width, parked near the top so the numbers get the lower third —
+        // which is where a feed's own interface chrome is least likely to sit
+        // over them.
+        let h = CGFloat(width) / aspect
+        let topInset: CGFloat = 250
+        videoRect = CGRect(x: 0, y: CGFloat(height) - topInset - h,
+                           width: CGFloat(width), height: h)
+    }
+
+    func draw(source: CVPixelBuffer, poseFrame: Int,
+              into target: CVPixelBuffer, ciContext: CIContext) {
+        CVPixelBufferLockBaseAddress(target, [])
+        defer { CVPixelBufferUnlockBaseAddress(target, []) }
+
+        guard let context = CGContext(
+            data: CVPixelBufferGetBaseAddress(target),
+            width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(target),
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                | CGBitmapInfo.byteOrder32Little.rawValue) else { return }
+
+        // Core Graphics has y up; the drawing below is written that way.
+        context.setFillColor(UIColor(red: 0.035, green: 0.043, blue: 0.039, alpha: 1).cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+
+        let ci = CIImage(cvPixelBuffer: source)
+        if let cg = ciContext.createCGImage(ci, from: ci.extent) {
+            context.draw(cg, in: videoRect)
+        }
+
+        drawTelestration(poseFrame: poseFrame, in: context)
+        drawNumbers(in: context)
+    }
+
+    private func screen(_ p: CGPoint) -> CGPoint {
+        // Vision's origin is bottom-left with y up, and so is Core Graphics',
+        // so this is a straight scale into the video's rect.
+        CGPoint(x: videoRect.minX + p.x * videoRect.width,
+                y: videoRect.minY + p.y * videoRect.height)
+    }
+
+    private func drawTelestration(poseFrame: Int, in context: CGContext) {
+        let kin = analysis.kinematics
+        guard kin.frames.indices.contains(poseFrame) else { return }
+        let frame = kin.frames[poseFrame]
+
+        // The hand's path over the last half second.
+        let side = analysis.bowlingSide
+        context.setLineWidth(5)
+        context.setStrokeColor(UIColor(red: 1, green: 0.847, blue: 0.29, alpha: 0.6).cgColor)
+        context.setLineCap(.round)
+        var started = false
+        for i in max(0, poseFrame - Int(kin.fps * 0.5))...poseFrame {
+            guard let p = kin.frames[i].point(side.wrist(), minConfidence: 0.3) else { continue }
+            let point = screen(p)
+            if started { context.addLine(to: point) } else { context.move(to: point); started = true }
+        }
+        if started { context.strokePath() }
+
+        // Limbs.
+        context.setLineWidth(5)
+        context.setStrokeColor(UIColor(red: 0.945, green: 0.945, blue: 0.925, alpha: 0.92).cgColor)
+        for (a, b) in Skeleton.bones {
+            guard let p = frame.point(a, minConfidence: 0.25),
+                  let q = frame.point(b, minConfidence: 0.25) else { continue }
+            context.move(to: screen(p))
+            context.addLine(to: screen(q))
+        }
+        context.strokePath()
+
+        // Joints.
+        context.setFillColor(UIColor(red: 1, green: 0.847, blue: 0.29, alpha: 1).cgColor)
+        for joint in Joint.allCases where joint != .nose {
+            guard let p = frame.point(joint, minConfidence: 0.25) else { continue }
+            let point = screen(p)
+            context.fillEllipse(in: CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12))
+        }
+
+        // The decisive moment.
+        if poseFrame == analysis.moments.release,
+           let wrist = frame.point(side.wrist(), minConfidence: 0.2) {
+            let point = screen(wrist)
+            context.setStrokeColor(UIColor(red: 0.937, green: 0.294, blue: 0.318, alpha: 1).cgColor)
+            context.setLineWidth(5)
+            context.strokeEllipse(in: CGRect(x: point.x - 34, y: point.y - 34,
+                                             width: 68, height: 68))
+        }
+    }
+
+    private func drawNumbers(in context: CGContext) {
+        let speed = analysis.measurement("release_hand_speed")
+        let supporting = analysis.measurements
+            .filter { $0.key != "release_hand_speed" && $0.isAvailable }
+            .prefix(2)
+
+        // Text draws top-down, so flip for this section only.
+        context.saveGState()
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+
+        let left: CGFloat = 72
+        // Flipped space: y counts down from the top, so this sits just under
+        // the clip.
+        var y = videoRect.maxYInFlippedSpace(height: CGFloat(height)) + 76
+
+        text(speed?.formatted ?? "—",
+             font: .monospacedDigitSystemFont(ofSize: 210, weight: .bold),
+             colour: .white, at: CGPoint(x: left, y: y), in: context)
+
+        let numberWidth = (speed?.formatted ?? "—").size(withAttributes: [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 210, weight: .bold)]).width
+        text("km/h", font: .systemFont(ofSize: 60, weight: .bold),
+             colour: UIColor(red: 0.345, green: 0.796, blue: 0.553, alpha: 1),
+             at: CGPoint(x: left + numberWidth + 22, y: y + 96), in: context)
+        text("hand speed at release", font: .systemFont(ofSize: 29, weight: .medium),
+             colour: UIColor.white.withAlphaComponent(0.55),
+             at: CGPoint(x: left + numberWidth + 24, y: y + 168), in: context)
+
+        y += 268
+        var x = left
+        for m in supporting {
+            text(m.label, font: .systemFont(ofSize: 25, weight: .medium),
+                 colour: UIColor.white.withAlphaComponent(0.5),
+                 at: CGPoint(x: x, y: y), in: context)
+            text("\(m.formatted) \(m.unit)",
+                 font: .monospacedDigitSystemFont(ofSize: 46, weight: .semibold),
+                 colour: .white, at: CGPoint(x: x, y: y + 34), in: context)
+            x += 400
+        }
+
+        // The loop: whoever sees this should know they can measure their own.
+        y = CGFloat(height) - 170
+        context.setFillColor(UIColor(red: 0.937, green: 0.294, blue: 0.318, alpha: 1).cgColor)
+        context.fillEllipse(in: CGRect(x: left, y: y + 12, width: 24, height: 24))
+        text("BowlIQ", font: .systemFont(ofSize: 40, weight: .bold),
+             colour: .white, at: CGPoint(x: left + 40, y: y), in: context)
+        text("How fast do you bowl?", font: .systemFont(ofSize: 30, weight: .medium),
+             colour: UIColor.white.withAlphaComponent(0.5),
+             at: CGPoint(x: left, y: y + 58), in: context)
+
+        context.restoreGState()
+    }
+
+    private func text(_ string: String, font: UIFont, colour: UIColor,
+                      at point: CGPoint, in context: CGContext) {
+        UIGraphicsPushContext(context)
+        string.draw(at: point, withAttributes: [.font: font, .foregroundColor: colour])
+        UIGraphicsPopContext()
+    }
+}
