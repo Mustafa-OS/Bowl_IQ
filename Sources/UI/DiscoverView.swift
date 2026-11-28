@@ -5,6 +5,8 @@ struct DiscoverView: View {
     @Environment(AppModel.self) private var model
     @State private var sort: Sort = .trending
     @State private var loading = true
+    /// Which card the bowler ring last sent us to.
+    @State private var focused: String?
 
     enum Sort: String, CaseIterable, Hashable {
         case trending = "Trending"
@@ -37,18 +39,27 @@ struct DiscoverView: View {
         .prefix(3).map { $0 } }
 
     var body: some View {
+        ScrollViewReader { scroller in
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                Text("Discover")
-                    .font(.hero)
-                    .foregroundStyle(Color.textPrimary)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Discover")
+                        .font(.hero)
+                        .foregroundStyle(Color.textPrimary)
+                    Spacer(minLength: 0)
+                    Text("\(model.feedItems().count) deliveries")
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
+                }
 
+                bowlers
                 fastest
                 picker
 
                 LazyVStack(spacing: Space.lg) {
                     ForEach(items) { item in
                         ClipCard(item: item)
+                            .id(item.id)
                     }
                 }
             }
@@ -62,14 +73,66 @@ struct DiscoverView: View {
         // more use than a circle going round.
         .redacted(reason: loading ? .placeholder : [])
         .refreshable { await refresh() }
+        .onChange(of: focused) { _, id in
+            guard let id else { return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) {
+                scroller.scrollTo(id, anchor: .center)
+            }
+        }
         .task {
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.easeOut(duration: 0.25)) { loading = false }
             await renderStoryIfAsked()
         }
+        }
     }
 
     // MARK: - Pieces
+
+    /// A ring of the people in the feed, newest first.
+    ///
+    /// No photographs to show — there is no account and nothing is uploaded —
+    /// so each ring holds the bowler's initials over a frame of their own
+    /// clip, and tapping one scrolls the feed to them.
+    private var bowlers: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.md) {
+                ForEach(model.feedItems()) { item in
+                    Button {
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                            focused = item.id
+                        }
+                    } label: {
+                        VStack(spacing: Space.xs) {
+                            ZStack {
+                                Circle()
+                                    .strokeBorder(
+                                        AngularGradient(
+                                            colors: [Color.gold, Color.ballRed,
+                                                     Color.gold],
+                                            center: .center),
+                                        lineWidth: 2)
+                                ClipThumbnail(url: item.videoURL,
+                                              seconds: item.releaseTime ?? 0.8)
+                                    .clipShape(Circle())
+                                    .padding(4)
+                            }
+                            .frame(width: 62, height: 62)
+
+                            Text(item.bowler)
+                                .font(.caption2)
+                                .foregroundStyle(Color.textSecondary)
+                                .lineLimit(1)
+                                .frame(width: 66)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.bottom, Space.xs)
+        }
+        .scrollIndicators(.hidden)
+    }
 
     private var fastest: some View {
         VStack(alignment: .leading, spacing: Space.md) {

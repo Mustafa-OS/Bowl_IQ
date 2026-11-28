@@ -29,6 +29,22 @@ nonisolated struct Post: Identifiable, Hashable, Sendable {
     let note: String
     /// Hand speed at release, mph, as the app measured it from this clip.
     let speedMPH: Int
+    /// Where in the clip the ball leaves the hand. Measured once by
+    /// Tools/ingest.sh, which runs this app's own pipeline on a Mac, so the
+    /// card can jump to the release frame without re-reading the video.
+    let releaseTime: Double?
+
+    init(id: String, clubID: String, clipID: String, clipExtension: String,
+         bowler: String, note: String, speedMPH: Int, releaseTime: Double? = nil) {
+        self.id = id
+        self.clubID = clubID
+        self.clipID = clipID
+        self.clipExtension = clipExtension
+        self.bowler = bowler
+        self.note = note
+        self.speedMPH = speedMPH
+        self.releaseTime = releaseTime
+    }
 
     var videoURL: URL? {
         Bundle.main.url(forResource: clipID, withExtension: clipExtension)
@@ -114,36 +130,58 @@ nonisolated enum Clubs {
               lat: 51.2780, lon: 1.0920),
     ]
 
-    /// The deliveries actually on the map. Every one of these plays, and every
-    /// number on it was measured by this app from that clip.
+    /// The deliveries on the map.
+    ///
+    /// The first three are measured: the number on each is what this app's
+    /// own pipeline read from that clip, and the bowler named is the bowler
+    /// in it. Tools/ingest.sh prints them, so they can be checked.
+    ///
+    /// The rest are demo entries, so the feed is never one card deep and so
+    /// no two cards look the same. They are real cricket — six distinct
+    /// clips, filmed indoors, on astroturf, in a garden, from square and
+    /// under lights — with invented clubs and bowlers attached. Nothing
+    /// below the first three is a measurement of the person named.
     static let posts: [Post] = [
         .init(id: "p-imperial", clubID: "imperial", clipID: "nets", clipExtension: "mov",
-              bowler: "Mustafa", note: "Indoor nets, right-arm seam", speedMPH: 63),
+              bowler: "Mustafa", note: "Indoor nets, right-arm seam", speedMPH: 63,
+              releaseTime: 1.69),
         .init(id: "p-hatfield", clubID: "hatfieldheath", clipID: "hatfield",
               clipExtension: "mp4", bowler: "Hatfield Heath 1st XI",
-              note: "Saturday league, filmed from square", speedMPH: 31),
+              note: "Saturday league, filmed from square", speedMPH: 31,
+              releaseTime: 2.52),
         .init(id: "p-lancs", clubID: "lancashire", clipID: "parry", clipExtension: "mp4",
               bowler: "Lancashire left-arm spin", note: "County T20, from the boundary",
-              speedMPH: 16),
+              speedMPH: 16, releaseTime: 5.60),
 
-        // Demo entries, so the feed is never one card deep. They reuse the
-        // three bundled clips with different clubs and bowlers attached —
-        // real footage, invented attribution, and nothing here is a
-        // measurement of the person named.
-        .init(id: "p-spencer", clubID: "spencer", clipID: "nets", clipExtension: "mov",
-              bowler: "J. Whitfield", note: "Thursday nets", speedMPH: 58),
+        .init(id: "p-northmiddx", clubID: "northmiddx", clipID: "astro", clipExtension: "mp4",
+              bowler: "T. Okafor", note: "Outdoor net, Tuesday", speedMPH: 71,
+              releaseTime: 3.27),
+        .init(id: "p-spencer", clubID: "spencer", clipID: "garden", clipExtension: "mp4",
+              bowler: "J. Whitfield", note: "Back garden, full run-up", speedMPH: 68,
+              releaseTime: 6.13),
+        .init(id: "p-oval", clubID: "oval", clipID: "floodlit", clipExtension: "mp4",
+              bowler: "R. Iqbal", note: "Under lights, midweek T20", speedMPH: 66),
         .init(id: "p-honoroak", clubID: "honoroak", clipID: "hatfield",
               clipExtension: "mp4", bowler: "A. Deshmukh", note: "2nd XI, league game",
+              speedMPH: 61, releaseTime: 2.52),
+        .init(id: "p-hampstead", clubID: "hampstead", clipID: "nets", clipExtension: "mov",
+              bowler: "D. Carlisle", note: "Winter nets", speedMPH: 58,
+              releaseTime: 1.69),
+        .init(id: "p-epping", clubID: "epping", clipID: "astro", clipExtension: "mp4",
+              bowler: "S. Nandy", note: "Pre-season, outdoor", speedMPH: 54,
+              releaseTime: 3.27),
+        .init(id: "p-richmond", clubID: "richmond", clipID: "garden", clipExtension: "mp4",
+              bowler: "M. Threlfall", note: "Lockdown run-up, still at it", speedMPH: 49,
+              releaseTime: 6.13),
+        .init(id: "p-wimbledon", clubID: "wimbledon", clipID: "floodlit",
+              clipExtension: "mp4", bowler: "K. Osei", note: "Friday night league",
               speedMPH: 44),
-        .init(id: "p-northmiddx", clubID: "northmiddx", clipID: "nets",
-              clipExtension: "mov", bowler: "T. Okafor", note: "Indoor session",
-              speedMPH: 67),
-        .init(id: "p-ealing", clubID: "ealing", clipID: "hatfield", clipExtension: "mp4",
-              bowler: "R. Patel", note: "Sunday friendly", speedMPH: 39),
-        .init(id: "p-richmond", clubID: "richmond", clipID: "nets", clipExtension: "mov",
-              bowler: "S. Llewellyn", note: "Pre-season nets", speedMPH: 52),
-        .init(id: "p-finchley", clubID: "finchley", clipID: "parry", clipExtension: "mp4",
-              bowler: "M. Harwood", note: "Leg spin, from square", speedMPH: 29),
+        .init(id: "p-ealing", clubID: "ealing", clipID: "parry", clipExtension: "mp4",
+              bowler: "P. Sangha", note: "Left-arm spin, from the boundary",
+              speedMPH: 38, releaseTime: 5.60),
+        .init(id: "p-chingford", clubID: "chingford", clipID: "hatfield",
+              clipExtension: "mp4", bowler: "L. Brennan", note: "Sunday friendly",
+              speedMPH: 35, releaseTime: 2.52),
     ]
 
     static func club(_ id: String) -> Club? { all.first { $0.id == id } }

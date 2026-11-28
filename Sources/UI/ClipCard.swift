@@ -13,6 +13,7 @@ struct ClipCard: View {
     @State private var burst: BurstPoint?
     @State private var shareImage: Image?
     @State private var preparingShare = false
+    @State private var showingPose = false
 
     private var liked: Bool { model.isLiked(item.id) }
     private var likes: Int { item.seedLikes + (liked ? 1 : 0) }
@@ -37,10 +38,14 @@ struct ClipCard: View {
 
     // MARK: - Pieces
 
+    private var insight: ClipInsight? { ClipInsights.shared.insight(for: item) }
+
     private var video: some View {
         ZStack {
             Color.elevated
-            if let player {
+            if showingPose, let insight {
+                pose(insight)
+            } else if let player {
                 LoopingPlayer(player: player)
             } else {
                 ClipThumbnail(url: item.videoURL, seconds: item.releaseTime ?? 0.6)
@@ -51,6 +56,28 @@ struct ClipCard: View {
             if !liked { model.toggleLike(item.id) }
             burst = BurstPoint(at: location)
         }
+    }
+
+    /// The release frame with the action drawn on it.
+    ///
+    /// Fitted rather than filled, because the landmarks are in the clip's own
+    /// normalised space: crop the picture and the skeleton lands beside the
+    /// body instead of on it. A letterboxed still that is right beats a
+    /// full-bleed one that is a lie.
+    private func pose(_ insight: ClipInsight) -> some View {
+        ZStack {
+            ClipThumbnail(url: item.videoURL, seconds: insight.releaseTime, fit: true)
+                .overlay {
+                    LivePoseOverlay(frame: insight.releaseFrame,
+                                    arm: insight.arm,
+                                    frontLeg: insight.frontLeg,
+                                    lineWidth: 4)
+                }
+                .aspectRatio(insight.aspect, contentMode: .fit)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.backdrop)
+        .transition(.opacity)
     }
 
     /// The scrim exists so white text survives whatever the clip looks like.
@@ -71,6 +98,16 @@ struct ClipCard: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.gold.opacity(0.8))
                 }
+
+                if showingPose, let insight, let knee = insight.frontKnee {
+                    HStack(spacing: Space.sm) {
+                        Chip(text: "Front knee \(Int(knee.rounded()))°")
+                        if let verdict = insight.frontKneeVerdict {
+                            Chip(text: verdict)
+                        }
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
             Spacer(minLength: 72)
         }
@@ -89,6 +126,8 @@ struct ClipCard: View {
     private var actions: some View {
         VStack(spacing: Space.lg) {
             Spacer()
+
+            if insight != nil { poseButton }
 
             Button {
                 model.toggleLike(item.id)
@@ -112,6 +151,29 @@ struct ClipCard: View {
         .padding(.trailing, Space.lg)
         .padding(.bottom, Space.xxl)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: likes)
+    }
+
+    /// Turns the clip into the moment the ball left the hand, with the action
+    /// drawn on it. Speed is the headline; this is the sentence under it.
+    private var poseButton: some View {
+        Button {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                showingPose.toggle()
+            }
+            if showingPose { player?.pause() } else { player?.play() }
+        } label: {
+            VStack(spacing: Space.xs) {
+                Image(systemName: "figure.cricket")
+                    .font(.system(size: 26, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(showingPose ? Color.gold : Color.textPrimary)
+                Text("Action")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(showingPose ? Color.gold : Color.textPrimary)
+            }
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: showingPose)
     }
 
     @ViewBuilder
