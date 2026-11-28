@@ -26,6 +26,12 @@ and the Neural Engine, running on the handset:
   bowler is small in shot.
 - **3D body pose** at the moment of release — the one view a single camera can never
   give you.
+- **Nets Mode**: one continuous recording, Vision on every second frame, each delivery
+  spotted as it happens and cut out of the take on its own.
+- **A Live Activity** carrying the ball count, the last speed and the fastest of the
+  session to the Lock Screen and the Dynamic Island, and **WatchConnectivity** putting
+  the same three numbers on your wrist — the only two screens you can read from your
+  mark.
 - **AVAssetWriter** to burn the telestration into a new vertical clip frame by frame.
 - **The share sheet**, straight into TikTok, Instagram or a WhatsApp group.
 
@@ -34,19 +40,23 @@ the phone.
 
 ## The loop
 
-**The app opens on a map of the country.** 32 cricket clubs, from Imperial and the
-Essex league sides the sample clips actually came from up to the county grounds. Three
-of them glow, because three of them have a delivery posted. Tap one and you get the
-clip looping, the speed it measured, a like and a share.
+**The app opens on a feed of deliveries.** Each one is a post: who bowled it and when,
+the club, the speed with the front knee angle and the release time beside it, then a
+strip you push sideways — a map of where it was bowled, the clip itself, and the frame
+the ball left the hand with the action drawn on it.
 
-The other twenty-nine sit quiet, and that is the pitch as much as the three that
-don't. An empty club is an invitation — nobody is the first person to post from
-Spencer CC twice.
+**Behind it is a map of the country.** 92 cricket clubs, from Truro and Plymouth up
+through Cardiff, Birmingham and Leeds to Grange CC in Edinburgh. The ones with a
+delivery posted glow gold and grow their speed as you zoom in; the rest sit quiet, and
+that is the pitch as much as the ones that don't. An empty club is an invitation —
+nobody is the first person to post from Spencer CC twice.
 
-Share runs the real pipeline and hands back a vertical clip: the delivery slowed to
-half speed, the skeleton and the numbers burned in, and **"BowlIQ · Imperial College
-CC — How fast do you bowl?"** along the bottom. A number on its own is a brag. A
-number with a club under it is a challenge to everyone else at that club.
+Share hands back a 1080 x 1920 card built to be read in about a second: the frame the
+ball left the hand with the skeleton on it, one enormous number, your club, where that
+number places you, and **"Can you beat 63 mph?"** A number on its own is a brag. A
+number with a club under it and a question after it is a challenge to everyone else at
+that club. Share also runs the real pipeline over the video itself, for a vertical
+clip with the telestration burned in.
 
 A club cricketer has never seen their own release frame with a number on it. Nobody
 downloads an analysis tool; plenty of people download the thing that made the clip
@@ -112,18 +122,27 @@ These were real, and each one is the kind that looks like a maths error and isn'
 ## Running it
 
 ```bash
-cd apps/ios && xcodegen generate && open BowlIQ.xcodeproj
+brew install xcodegen      # the project file is generated, not committed
+xcodegen generate
+open BowlIQ.xcodeproj
 ```
 
 Needs Xcode 16+ and iOS 18. A real device for live capture and for analysing your own
 clips; the Simulator for everything else.
 
-Launch arguments, for demos and screenshots: `-sample nets|hatfield|parry`, `-3d`,
-`-export`, `-club <id>`, `-share`, `-analyse`.
+Launch arguments, for demos and screenshots: `-tab discover|map|history|profile`,
+`-film`, `-nets`, `-watch`, `-story`, `-sample nets|hatfield|parry`, `-export`,
+`-club <id>`, `-share`.
+
+`Tools/ingest.sh <video> <name> [left|right]` builds this app's own model code into a
+macOS binary and runs the same pipeline on a clip from the command line. It prints the
+release time and the speed and writes the landmark archive the app bundles — which is
+how the sample clips got their numbers, and how they can be checked.
 
 ## Where the thinking came from
 
-The metric definitions, phase detection and the "say why it's missing" discipline come
-from the BowlIQ web app in this repository, which has the fuller catalogue: ten metrics,
-each with its formula, confidence breakdown and limitations. This app is the part that
-had to be native.
+The metric definitions, the phase detection and the "say why it's missing" discipline
+started life in a BowlIQ web prototype. This app is the part that had to be native:
+Vision, the Neural Engine, ActivityKit and the camera are not things a browser can
+reach, and a 40 MB clip is not something anyone should have to upload to find out how
+fast they bowl.
