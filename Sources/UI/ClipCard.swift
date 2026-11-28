@@ -244,7 +244,7 @@ struct ClipCard: View {
     }
 }
 
-private struct BurstPoint: Equatable {
+struct BurstPoint: Equatable {
     let location: CGPoint
     init(at location: CGPoint) { self.location = location }
 }

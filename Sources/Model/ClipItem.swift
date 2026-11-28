@@ -38,12 +38,12 @@ nonisolated struct ClipItem: Identifiable, Hashable, Sendable {
 
 extension Post {
     /// A posted delivery, as a card.
-    func item(seedLikes: Int = 0) -> ClipItem? {
+    func item() -> ClipItem? {
         guard let url = videoURL else { return nil }
         return ClipItem(id: id, videoURL: url, bowler: bowler,
                         club: Clubs.club(clubID)?.name ?? "", speedMPH: speedMPH,
                         seedLikes: seedLikes, releaseTime: releaseTime,
-                        archiveName: clipID)
+                        archiveName: clipID, date: date)
     }
 }
 

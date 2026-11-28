@@ -14,6 +14,7 @@ struct ActivityCard: View {
 
     @Environment(AppModel.self) private var model
     @State private var showingClip = false
+    @State private var burst: BurstPoint?
 
     private var club: Club? { Clubs.all.first { $0.name == item.club } }
     private var insight: ClipInsight? { ClipInsights.shared.insight(for: item) }
@@ -45,13 +46,7 @@ struct ActivityCard: View {
 
     private var who: some View {
         HStack(spacing: Space.md) {
-            ZStack {
-                Circle().strokeBorder(Color.gold.opacity(0.65), lineWidth: 1.5)
-                Text(initials)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Color.textPrimary)
-            }
-            .frame(width: 38, height: 38)
+            Avatar(name: item.bowler, size: 38, isYou: item.bowler == "You")
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.bowler)
@@ -76,12 +71,6 @@ struct ActivityCard: View {
             }
         }
         .screenPadding()
-    }
-
-    private var initials: String {
-        let parts = item.bowler.split(separator: " ").prefix(2)
-        let letters = parts.compactMap { $0.first }.map(String.init)
-        return letters.isEmpty ? "?" : letters.joined().uppercased()
     }
 
     // MARK: - Headline
@@ -154,19 +143,30 @@ struct ActivityCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
 
-                Button { showingClip = true } label: {
-                    ZStack(alignment: .bottomTrailing) {
-                        ClipThumbnail(url: item.videoURL, seconds: item.releaseTime ?? 0.8)
-                            .frame(width: 152, height: 190)
-                        Image(systemName: "play.circle.fill")
-                            .font(.title2)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.textPrimary, Color.backdrop.opacity(0.5))
-                            .padding(Space.sm)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                ZStack(alignment: .bottomTrailing) {
+                    ClipThumbnail(url: item.videoURL, seconds: item.releaseTime ?? 0.8)
+                        .frame(width: 152, height: 190)
+                    Image(systemName: "play.circle.fill")
+                        .font(.title2)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Color.textPrimary, Color.backdrop.opacity(0.5))
+                        .padding(Space.sm)
                 }
-                .buttonStyle(.plain)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+                // Double tap to like, single tap to open. The double has to
+                // be declared first or the single swallows it.
+                .onTapGesture(count: 2) { location in
+                    if !liked { model.toggleLike(item.id) }
+                    burst = BurstPoint(at: location)
+                }
+                .onTapGesture { showingClip = true }
+                .overlay {
+                    if let burst {
+                        HeartBurst(at: burst.location) { self.burst = nil }
+                            .allowsHitTesting(false)
+                    }
+                }
 
                 if let insight {
                     ZStack {

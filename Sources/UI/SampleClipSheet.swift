@@ -17,7 +17,7 @@ struct SampleClipSheet: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: Space.md) {
-                ForEach(SampleClip.all) { clip in
+                ForEach(SampleClip.analysable) { clip in
                     Button { onPick(clip) } label: { tile(clip) }
                         .buttonStyle(.plain)
                 }
@@ -56,12 +56,6 @@ struct SampleClipSheet: View {
             }
                 .frame(height: 150)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                .overlay(alignment: .topLeading) {
-                    if !clip.hasArchive {
-                        Badge(text: "no skeleton", tint: Color.tan)
-                            .padding(Space.sm)
-                    }
-                }
 
             Text(clip.title)
                 .font(.subheadline.weight(.semibold))

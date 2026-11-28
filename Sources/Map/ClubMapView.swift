@@ -142,12 +142,15 @@ struct ClubMapView: View {
         canvasSize = size
         guard !hasFramed, size.width > 0, size.height > 0 else { return }
         hasFramed = true
+        // Padded, because the map is not the whole screen: a masthead sits
+        // over the top of it and a legend and a leaderboard over the bottom.
+        // Framed edge to edge, Cornwall ends up behind the leaderboard.
         if var framed = MapCamera.framing(MapCamera.ukBounds,
                                           aspect: Double(size.width / size.height),
-                                          padding: 1.0) {
-            // Nudge the country up, out from behind the feed strip.
+                                          padding: 1.22) {
+            // And nudged up, so what is covered is sea rather than Devon.
             let scale = Double(size.width) / framed.width
-            framed.centre.y -= Double(size.height) * 0.07 / scale
+            framed.centre.y -= Double(size.height) * 0.085 / scale
             camera = framed
         }
     }
@@ -314,9 +317,12 @@ private struct MapCanvas: View, Animatable {
 // MARK: - Default cameras
 
 extension MapCamera {
+    /// Far enough north for Aberdeen and far enough west for Cornwall.
+    /// The clubs are spread over the whole country now, and a frame that
+    /// stops at the border leaves four of them off the edge of the map.
     static let ukBounds = [
-        Mercator.project(lat: 50.1, lon: -5.8),
-        Mercator.project(lat: 55.4, lon: 1.9),
+        Mercator.project(lat: 49.9, lon: -6.2),
+        Mercator.project(lat: 57.6, lon: 1.9),
     ]
     static let uk = MapCamera(lat: 52.8, lon: -2.0, milesAcross: 340)
     static let widestWidth = MapCamera(lat: 54, lon: -2, milesAcross: 900).width

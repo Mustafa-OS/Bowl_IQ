@@ -33,9 +33,14 @@ nonisolated struct Post: Identifiable, Hashable, Sendable {
     /// Tools/ingest.sh, which runs this app's own pipeline on a Mac, so the
     /// card can jump to the release frame without re-reading the video.
     let releaseTime: Double?
+    /// When it was bowled.
+    let date: Date
+    /// Likes it already had before this phone saw it.
+    let seedLikes: Int
 
     init(id: String, clubID: String, clipID: String, clipExtension: String,
-         bowler: String, note: String, speedMPH: Int, releaseTime: Double? = nil) {
+         bowler: String, note: String, speedMPH: Int, releaseTime: Double? = nil,
+         date: Date = .now, seedLikes: Int = 0) {
         self.id = id
         self.clubID = clubID
         self.clipID = clipID
@@ -44,6 +49,8 @@ nonisolated struct Post: Identifiable, Hashable, Sendable {
         self.note = note
         self.speedMPH = speedMPH
         self.releaseTime = releaseTime
+        self.date = date
+        self.seedLikes = seedLikes
     }
 
     var videoURL: URL? {
@@ -128,61 +135,93 @@ nonisolated enum Clubs {
               lat: 50.8310, lon: -0.1580),
         .init(id: "kent", name: "Kent CCC", where_: "Canterbury",
               lat: 51.2780, lon: 1.0920),
+
+        // The rest of the country. A national map with fourteen dots on it
+        // is a map of London with some decoration; these are the grounds a
+        // club cricketer in Leeds or Cardiff would actually recognise.
+        .init(id: "headingley", name: "Leeds CC", where_: "Headingley", lat: 53.8180, lon: -1.5830),
+        .init(id: "sheffcoll", name: "Sheffield Collegiate CC", where_: "Abbeydale", lat: 53.3400, lon: -1.5050),
+        .init(id: "barnsley", name: "Barnsley CC", where_: "Shaw Lane", lat: 53.5520, lon: -1.4890),
+        .init(id: "yorkshiremen", name: "York CC", where_: "Clifton Park", lat: 53.9720, lon: -1.0920),
+        .init(id: "harrogate", name: "Harrogate CC", where_: "St George's Road", lat: 53.9930, lon: -1.5450),
+        .init(id: "scarborough", name: "Scarborough CC", where_: "North Marine Road", lat: 54.2870, lon: -0.4000),
+        .init(id: "durhamcity", name: "Durham City CC", where_: "Green Lane", lat: 54.7740, lon: -1.5680),
+        .init(id: "sunderland", name: "Sunderland CC", where_: "Ashbrooke", lat: 54.8930, lon: -1.3850),
+        .init(id: "tynemouth", name: "Tynemouth CC", where_: "Preston Avenue", lat: 55.0180, lon: -1.4320),
+        .init(id: "carlisle", name: "Carlisle CC", where_: "Edenside", lat: 54.8980, lon: -2.9340),
+        .init(id: "kendal", name: "Kendal CC", where_: "Shap Road", lat: 54.3410, lon: -2.7420),
+        .init(id: "blackpool", name: "Blackpool CC", where_: "Stanley Park", lat: 53.8130, lon: -3.0180),
+        .init(id: "preston", name: "Preston CC", where_: "West Cliff", lat: 53.7580, lon: -2.7100),
+        .init(id: "bolton", name: "Bolton CC", where_: "Green Lane", lat: 53.5720, lon: -2.4400),
+        .init(id: "liverpool", name: "Liverpool CC", where_: "Aigburth", lat: 53.3700, lon: -2.9150),
+        .init(id: "wirral", name: "Wallasey CC", where_: "The Oval", lat: 53.4180, lon: -3.0620),
+        .init(id: "chester", name: "Chester Boughton Hall CC", where_: "Filkins Lane", lat: 53.1870, lon: -2.8700),
+        .init(id: "stoke", name: "Porthill Park CC", where_: "Stoke-on-Trent", lat: 53.0360, lon: -2.2160),
+        .init(id: "derby", name: "Derbyshire CCC", where_: "The Incora", lat: 52.9140, lon: -1.4680),
+        .init(id: "leicester", name: "Leicestershire CCC", where_: "Grace Road", lat: 52.6150, lon: -1.1340),
+        .init(id: "northants", name: "Northamptonshire CCC", where_: "Wantage Road", lat: 52.2410, lon: -0.8820),
+        .init(id: "worcs", name: "Worcestershire CCC", where_: "New Road", lat: 52.1890, lon: -2.2290),
+        .init(id: "shrewsbury", name: "Shrewsbury CC", where_: "London Road", lat: 52.7000, lon: -2.7290),
+        .init(id: "wolves", name: "Wolverhampton CC", where_: "Danescourt", lat: 52.6040, lon: -2.1700),
+        .init(id: "moseley", name: "Moseley CC", where_: "Birmingham", lat: 52.4390, lon: -1.8830),
+        .init(id: "coventry", name: "Coventry & North Warwick CC", where_: "Binley Road", lat: 52.4060, lon: -1.4680),
+        .init(id: "oxford", name: "Oxford CC", where_: "The Parks", lat: 51.7600, lon: -1.2550),
+        .init(id: "banbury", name: "Banbury CC", where_: "White Post Road", lat: 52.0450, lon: -1.3280),
+        .init(id: "cambridge", name: "Cambridge CC", where_: "Fenner's", lat: 52.2000, lon: 0.1280),
+        .init(id: "norwich", name: "Norfolk CCC", where_: "Horsford", lat: 52.7140, lon: 1.2520),
+        .init(id: "ipswich", name: "Ipswich CC", where_: "Freston", lat: 52.0210, lon: 1.1540),
+        .init(id: "colchester", name: "Colchester & East Essex CC", where_: "Castle Park", lat: 51.8930, lon: 0.9000),
+        .init(id: "chelmsford", name: "Essex CCC", where_: "Chelmsford", lat: 51.7390, lon: 0.4760),
+        .init(id: "southend", name: "Southend-on-Sea CC", where_: "Southchurch Park", lat: 51.5400, lon: 0.7290),
+        .init(id: "maidstone", name: "Maidstone CC", where_: "The Mote", lat: 51.2690, lon: 0.5420),
+        .init(id: "tunbridge", name: "Tunbridge Wells CC", where_: "Nevill Ground", lat: 51.1200, lon: 0.2690),
+        .init(id: "brighton", name: "Brighton & Hove CC", where_: "Hove", lat: 50.8340, lon: -0.1690),
+        .init(id: "eastbourne", name: "Eastbourne CC", where_: "The Saffrons", lat: 50.7690, lon: 0.2800),
+        .init(id: "horsham", name: "Horsham CC", where_: "Cricket Field Road", lat: 51.0620, lon: -0.3230),
+        .init(id: "guildford", name: "Guildford CC", where_: "Woodbridge Road", lat: 51.2430, lon: -0.5760),
+        .init(id: "woking", name: "Woking & Horsell CC", where_: "Horsell Moor", lat: 51.3240, lon: -0.5690),
+        .init(id: "basingstoke", name: "Basingstoke & North Hants CC", where_: "May's Bounty", lat: 51.2630, lon: -1.0920),
+        .init(id: "southampton", name: "Hampshire CCC", where_: "The Ageas Bowl", lat: 50.9240, lon: -1.3220),
+        .init(id: "portsmouth", name: "Portsmouth CC", where_: "Burnaby Road", lat: 50.7980, lon: -1.1010),
+        .init(id: "bournemouth", name: "Bournemouth CC", where_: "Dean Park", lat: 50.7290, lon: -1.8700),
+        .init(id: "dorchester", name: "Dorchester CC", where_: "Came Down", lat: 50.6950, lon: -2.4380),
+        .init(id: "exeter", name: "Exeter CC", where_: "County Ground", lat: 50.7140, lon: -3.5230),
+        .init(id: "plymouth", name: "Plymouth CC", where_: "Peverell Park", lat: 50.3820, lon: -4.1450),
+        .init(id: "truro", name: "Truro CC", where_: "Boscawen Park", lat: 50.2610, lon: -5.0220),
+        .init(id: "bath", name: "Bath CC", where_: "North Parade", lat: 51.3800, lon: -2.3540),
+        .init(id: "cheltenham", name: "Cheltenham CC", where_: "Victoria Ground", lat: 51.8940, lon: -2.0730),
+        .init(id: "swindon", name: "Swindon CC", where_: "County Ground", lat: 51.5680, lon: -1.7760),
+        .init(id: "cardiff", name: "Cardiff CC", where_: "Diamond Ground", lat: 51.4830, lon: -3.1760),
+        .init(id: "swansea", name: "Swansea CC", where_: "St Helen's", lat: 51.6130, lon: -3.9640),
+        .init(id: "newportwales", name: "Newport CC", where_: "Spytty Park", lat: 51.5660, lon: -2.9640),
+        .init(id: "wrexham", name: "Northop Hall CC", where_: "Flintshire", lat: 53.2080, lon: -3.1210),
+        .init(id: "edinburgh", name: "Grange CC", where_: "Edinburgh", lat: 55.9600, lon: -3.2210),
+        .init(id: "glasgow", name: "Clydesdale CC", where_: "Glasgow", lat: 55.8330, lon: -4.2800),
+        .init(id: "aberdeen", name: "Aberdeenshire CC", where_: "Mannofield", lat: 57.1330, lon: -2.1340),
+        .init(id: "belfast", name: "Civil Service North CC", where_: "Belfast", lat: 54.6080, lon: -5.9460),
     ]
 
     /// The deliveries on the map.
     ///
-    /// The first three are measured: the number on each is what this app's
-    /// own pipeline read from that clip, and the bowler named is the bowler
-    /// in it. Tools/ingest.sh prints them, so they can be checked.
-    ///
-    /// The rest are demo entries, so the feed is never one card deep and so
-    /// no two cards look the same. They are real cricket — six distinct
-    /// clips, filmed indoors, on astroturf, in a garden, from square and
-    /// under lights — with invented clubs and bowlers attached. Nothing
-    /// below the first three is a measurement of the person named.
-    static let posts: [Post] = [
+    /// These three are measured: the number on each is what this app's own
+    /// pipeline read from that clip, and the bowler named is the bowler in
+    /// it. Tools/ingest.sh prints them, so they can be checked.
+    static let measured: [Post] = [
         .init(id: "p-imperial", clubID: "imperial", clipID: "nets", clipExtension: "mov",
               bowler: "Mustafa", note: "Indoor nets, right-arm seam", speedMPH: 63,
-              releaseTime: 1.69),
+              releaseTime: 1.69, date: .now.addingTimeInterval(-3 * 3600), seedLikes: 412),
         .init(id: "p-hatfield", clubID: "hatfieldheath", clipID: "hatfield",
               clipExtension: "mp4", bowler: "Hatfield Heath 1st XI",
               note: "Saturday league, filmed from square", speedMPH: 31,
-              releaseTime: 2.52),
+              releaseTime: 2.52, date: .now.addingTimeInterval(-2 * 86400), seedLikes: 168),
         .init(id: "p-lancs", clubID: "lancashire", clipID: "parry", clipExtension: "mp4",
               bowler: "Lancashire left-arm spin", note: "County T20, from the boundary",
-              speedMPH: 16, releaseTime: 5.60),
-
-        .init(id: "p-northmiddx", clubID: "northmiddx", clipID: "astro", clipExtension: "mp4",
-              bowler: "T. Okafor", note: "Outdoor net, Tuesday", speedMPH: 71,
-              releaseTime: 3.27),
-        .init(id: "p-spencer", clubID: "spencer", clipID: "garden", clipExtension: "mp4",
-              bowler: "J. Whitfield", note: "Back garden, full run-up", speedMPH: 68,
-              releaseTime: 6.13),
-        .init(id: "p-oval", clubID: "oval", clipID: "floodlit", clipExtension: "mp4",
-              bowler: "R. Iqbal", note: "Under lights, midweek T20", speedMPH: 66),
-        .init(id: "p-honoroak", clubID: "honoroak", clipID: "hatfield",
-              clipExtension: "mp4", bowler: "A. Deshmukh", note: "2nd XI, league game",
-              speedMPH: 61, releaseTime: 2.52),
-        .init(id: "p-hampstead", clubID: "hampstead", clipID: "nets", clipExtension: "mov",
-              bowler: "D. Carlisle", note: "Winter nets", speedMPH: 58,
-              releaseTime: 1.69),
-        .init(id: "p-epping", clubID: "epping", clipID: "astro", clipExtension: "mp4",
-              bowler: "S. Nandy", note: "Pre-season, outdoor", speedMPH: 54,
-              releaseTime: 3.27),
-        .init(id: "p-richmond", clubID: "richmond", clipID: "garden", clipExtension: "mp4",
-              bowler: "M. Threlfall", note: "Lockdown run-up, still at it", speedMPH: 49,
-              releaseTime: 6.13),
-        .init(id: "p-wimbledon", clubID: "wimbledon", clipID: "floodlit",
-              clipExtension: "mp4", bowler: "K. Osei", note: "Friday night league",
-              speedMPH: 44),
-        .init(id: "p-ealing", clubID: "ealing", clipID: "parry", clipExtension: "mp4",
-              bowler: "P. Sangha", note: "Left-arm spin, from the boundary",
-              speedMPH: 38, releaseTime: 5.60),
-        .init(id: "p-chingford", clubID: "chingford", clipID: "hatfield",
-              clipExtension: "mp4", bowler: "L. Brennan", note: "Sunday friendly",
-              speedMPH: 35, releaseTime: 2.52),
+              speedMPH: 16, releaseTime: 5.60,
+              date: .now.addingTimeInterval(-5 * 86400), seedLikes: 91),
     ]
+
+    /// Everything on the map: the three above, and the demo feed behind them.
+    static let posts: [Post] = measured + DemoFeed.posts
 
     static func club(_ id: String) -> Club? { all.first { $0.id == id } }
 

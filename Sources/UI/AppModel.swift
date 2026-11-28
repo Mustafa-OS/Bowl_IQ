@@ -203,10 +203,7 @@ final class AppModel {
     /// The feed, as cards. Seed counts belong to the demo clips so the rail
     /// is not three zeroes; your own clips start where they really are.
     func feedItems() -> [ClipItem] {
-        let seeds = [412, 168, 91]
-        let posts = Clubs.posts.enumerated().compactMap { index, post in
-            post.item(seedLikes: seeds.indices.contains(index) ? seeds[index] : 0)
-        }
+        let posts = Clubs.posts.compactMap { $0.item() }
         let mine = history.map { $0.item(bowler: "You", club: "Your clips") }
         return (mine + posts).sorted { $0.speedMPH > $1.speedMPH }
     }

@@ -8,12 +8,12 @@ import UniformTypeIdentifiers
 /// which is why it is a button sitting on top of the bar rather than a fifth
 /// equal tab.
 enum MainTab: Hashable, CaseIterable {
-    case map, discover, history, profile
+    case discover, map, history, profile
 
     var title: String {
         switch self {
-        case .map:      "Map"
         case .discover: "Discover"
+        case .map:      "Map"
         case .history:  "History"
         case .profile:  "Profile"
         }
@@ -21,8 +21,8 @@ enum MainTab: Hashable, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .map:      "map"
         case .discover: "square.stack"
+        case .map:      "map"
         case .history:  "clock.arrow.circlepath"
         case .profile:  "person"
         }
@@ -32,8 +32,8 @@ enum MainTab: Hashable, CaseIterable {
     /// name, which is harmless.
     var filledSymbol: String {
         switch self {
-        case .map:      "map.fill"
         case .discover: "square.stack.fill"
+        case .map:      "map.fill"
         case .history:  "clock.arrow.circlepath"
         case .profile:  "person.fill"
         }
@@ -49,9 +49,9 @@ struct MainShell: View {
     /// Demo and screenshot deep link: -tab discover|map|history|profile.
     static var startingTab: MainTab {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .map }
+        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .discover }
         return MainTab.allCases.first { $0.title.lowercased() == args[i + 1].lowercased() }
-            ?? .map
+            ?? .discover
     }
 
     var body: some View {
@@ -60,8 +60,8 @@ struct MainShell: View {
 
             Group {
                 switch tab {
-                case .map:      ClubMapView()
                 case .discover: DiscoverView()
+                case .map:      ClubMapView()
                 case .history:  HistoryView()
                 case .profile:  ProfileView()
                 }
@@ -142,8 +142,8 @@ struct BowlTabBar: View {
     var body: some View {
         ZStack(alignment: .top) {
             HStack(spacing: 0) {
-                item(.map)
                 item(.discover)
+                item(.map)
                 // The gap the ball sits in.
                 Color.clear.frame(width: Self.ball + Space.lg)
                 item(.history)
@@ -201,17 +201,8 @@ struct BowlTabBar: View {
             }
         } label: {
             VStack(spacing: Space.xs) {
-                ZStack {
-                    Circle().fill(Color.elevated)
-                    Circle().strokeBorder(active ? Color.gold
-                                                 : Color.textPrimary.opacity(0.25),
-                                          lineWidth: 1.5)
-                    Text(initials)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(active ? Color.textPrimary
-                                                : Color.textPrimary.opacity(0.55))
-                }
-                .frame(width: 26, height: 26)
+                Avatar(name: model.displayName, size: 26, isYou: active)
+                    .opacity(active ? 1 : 0.6)
                 Circle()
                     .fill(active ? Color.gold : .clear)
                     .frame(width: 5, height: 5)
@@ -222,12 +213,6 @@ struct BowlTabBar: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: selection)
-    }
-
-    private var initials: String {
-        let parts = model.displayName.split(separator: " ").prefix(2)
-        let letters = parts.compactMap { $0.first }.map(String.init)
-        return letters.isEmpty ? "?" : letters.joined().uppercased()
     }
 
     /// A cricket ball. Red, with a seam.
@@ -382,7 +367,11 @@ struct FilmSheet: View {
                 showingSamples = false
                 guard let url = clip.url else { return }
                 dismiss()
-                model.analyse(url: url, name: clip.title)
+                // Hand over the bundled landmarks with it. Without them the
+                // sample goes through Vision live, which does not run in the
+                // Simulator — the clip opened and then failed, every time.
+                model.analyse(url: url, name: clip.title,
+                              archiveName: clip.hasArchive ? clip.id : nil)
             }
         }
     }
