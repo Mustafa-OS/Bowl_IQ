@@ -44,8 +44,9 @@ nonisolated struct Analysis: Sendable {
     let frontSide: Side
     let moments: KeyMoments
     let measurements: [Measurement]
-    /// The headline. Hand speed at release, in km/h.
-    let releaseSpeedKMH: Double?
+    /// The headline. Hand speed at release, in mph — the unit the whole app
+    /// shows. The pipeline works in km/h and converts once, here.
+    let releaseSpeedMPH: Double?
     /// The release position in three dimensions, when it could be read.
     /// Filled in after the main pass, because it needs to know which frame
     /// release was.
@@ -85,7 +86,7 @@ nonisolated enum Analyser {
             videoURL: url, clipName: name, kinematics: kin,
             bowlingSide: side, frontSide: front, moments: moments,
             measurements: measurements,
-            releaseSpeedKMH: measurements.first { $0.key == "release_hand_speed" }?.value)
+            releaseSpeedMPH: measurements.first { $0.key == "release_hand_speed" }?.value)
     }
 
     /// The bowling arm is the one whose wrist moves fastest while it is high
@@ -206,7 +207,8 @@ nonisolated enum Analyser {
 
         out.append(Measurement(
             key: "release_hand_speed", label: "Hand speed at release",
-            value: measured ? boundedHand : nil, unit: "km/h", decimals: 0,
+            value: measured ? boundedHand.map(Pace.mph(fromKMH:)) : nil,
+            unit: "mph", decimals: 0,
             detail: measured
                 ? "Arm speed times the length of your arm. An indication, not a radar gun."
                 : "The arm couldn't be followed through release in this clip."))
@@ -250,7 +252,7 @@ nonisolated enum Analyser {
         let runUpMedian = runUp.isEmpty ? nil : runUp[runUp.count / 2]
         out.append(Measurement(
             key: "run_up_speed", label: "Run-up speed",
-            value: runUpMedian, unit: "km/h", decimals: 1,
+            value: runUpMedian.map(Pace.mph(fromKMH:)), unit: "mph", decimals: 1,
             detail: runUpMedian != nil
                 ? "Median speed of the hips over the 600 ms into the delivery stride."
                 : "Not enough of the run-up is in shot."))

@@ -1,87 +1,287 @@
 import SwiftUI
+import UIKit
 
-// BowlIQ's own tokens, carried over from the web app so the two look like one
-// product. Floodlit theme: near-black ground, one pitch green for what the
-// system found, ball-red reserved for the decisive moment, telestration
-// yellow for broadcast graphics only.
+// The whole visual system, in one file. Nothing in the app sets a colour, a
+// font size or a padding of its own — if a value is needed and it is not here,
+// it goes here first. That is what keeps a dozen screens looking like one app
+// rather than a dozen.
+//
+// Dark first, the way Strava and Whoop are: a near-black page, two lifted
+// greys for things that sit on it, and exactly two accents. Seam red is for
+// what you do — the primary action, the Film button, a like. Flame is for what
+// you achieved — speeds, rankings, anything that is a number worth looking at.
+// Nothing else gets a colour, which is why the two that do carry so much.
+
+// MARK: - Colour
 
 extension Color {
-    static let ground     = Color(red: 0.035, green: 0.043, blue: 0.039)  // #090b0a
-    static let elevated   = Color(red: 0.067, green: 0.078, blue: 0.075)  // #111413
-    static let sunken     = Color(red: 0.020, green: 0.027, blue: 0.024)  // #050706
-    static let bone       = Color(red: 0.945, green: 0.945, blue: 0.925)  // #f1f1ec
+    init(hex: UInt32) {
+        self.init(.sRGB,
+                  red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255,
+                  opacity: 1)
+    }
 
-    /// Pitch green. What the system found, and the main action.
-    static let pitch      = Color(red: 0.204, green: 0.710, blue: 0.443)  // #34b571
-    static let pitchLight = Color(red: 0.345, green: 0.796, blue: 0.553)  // #58cb8d
-    /// Ball red. The decisive moment — release, and nothing else.
-    static let ball       = Color(red: 0.937, green: 0.294, blue: 0.318)  // #ef4b51
-    /// Telestration yellow. Broadcast graphics: joints, trails, angle arcs.
-    static let tele       = Color(red: 1.000, green: 0.847, blue: 0.290)  // #ffd84a
+    /// The page. Named `backdrop` rather than `background` because SwiftUI
+    /// already has a `background` shape style and the two shadow each other.
+    static let backdrop = Color(hex: 0x0B0D12)
+    /// Cards and sheets.
+    static let surface = Color(hex: 0x161A22)
+    /// Controls and anything sitting on a card.
+    static let elevated = Color(hex: 0x1F2430)
+    /// Hairlines. Never a solid grey — a border should be felt, not read.
+    static let separator = Color.white.opacity(0.08)
 
-    static let hairline   = Color(red: 0.925, green: 0.941, blue: 0.918).opacity(0.10)
+    static let textPrimary = Color.white
+    static let textSecondary = Color.white.opacity(0.60)
+
+    /// Seam red: what you do. Primary actions, the Film button, likes.
+    static let seam = Color(hex: 0xE0483E)
+    /// Flame: what you got. Speeds, rankings, anything ranked or beaten.
+    static let flame = Color(hex: 0xF5A524)
+}
+
+// MARK: - Space
+
+/// One scale, used everywhere. A padding that is not on it is a bug.
+enum Space {
+    static let xs: CGFloat = 4
+    static let sm: CGFloat = 8
+    static let md: CGFloat = 12
+    static let lg: CGFloat = 16
+    static let xl: CGFloat = 24
+    static let xxl: CGFloat = 32
+
+    /// Every screen's left and right margin.
+    static let screen: CGFloat = 16
+}
+
+enum Radius {
+    static let card: CGFloat = 20
+    static let button: CGFloat = 14
+}
+
+// MARK: - Type
+
+enum TypeSize {
+    static let hero: CGFloat = 44
+    static let title: CGFloat = 28
+    static let body: CGFloat = 17
+    static let caption: CGFloat = 13
 }
 
 extension Font {
-    /// Measured values, timecodes and frame counts only. Never for prose, and
-    /// never as a widely-tracked uppercase label — that is the look the design
-    /// rules specifically call out.
-    static func readout(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+    /// Condensed black italic — the wordmark's own voice, leaning the way a
+    /// bowler does. Headings and big numbers only; it is far too loud for
+    /// anything you actually have to read a paragraph of.
+    ///
+    /// Built from a `UIFont` rather than
+    /// `.system(size:weight:).width(.condensed).italic()`, because that chain
+    /// silently drops both the width and the slant and renders as plain black.
+    /// Going through the font descriptor also means the app and the clip it
+    /// exports draw the wordmark from one definition instead of two.
+    static func condensed(_ size: CGFloat) -> Font {
+        Font(UIFont.condensed(size))
     }
 
-    static func display(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight)
+    /// The number a screen is built around.
+    static var hero: Font { condensed(TypeSize.hero) }
+    static var title: Font { condensed(TypeSize.title) }
+
+    /// Speeds and counts. Monospaced digits so a number that is counting or
+    /// changing does not jiggle the layout around it.
+    static func figure(_ size: CGFloat) -> Font {
+        condensed(size).monospacedDigit()
     }
 }
 
-/// A card. One radius, one border, no gradient — the design rules call out
-/// oversized curves and two-tone fills as the thing that reads as generated.
-struct Panel: ViewModifier {
-    var padding: CGFloat = 16
+/// The exported clip is a fixed 1080 x 1920 canvas, so it needs absolute
+/// sizes of its own — a 44pt heading would be a speck on it. Same roles as
+/// the screen scale, different numbers.
+enum ExportSize {
+    static let hero: CGFloat = 210
+    static let unit: CGFloat = 60
+    static let title: CGFloat = 46
+    static let body: CGFloat = 30
+    static let caption: CGFloat = 25
+    static let wordmark: CGFloat = 40
+}
+
+/// The map's own surfaces. Terrain is not chrome, but it comes from the same
+/// palette — everything is the page colour or a token laid over it.
+enum Terrain {
+    /// England: the country the clubs are in.
+    static let land = Color.surface
+    /// Scotland, Wales, Ireland — context, so one step quieter.
+    static let neighbour = Color.surface.opacity(0.45)
+    static let coast = Color.textSecondary.opacity(0.28)
+    static let neighbourCoast = Color.textPrimary.opacity(0.06)
+    static let division = Color.textPrimary.opacity(0.07)
+}
+
+// MARK: - The same system, in UIKit
+
+/// Core Graphics burns the overlay into exported clips, and Core Graphics
+/// speaks UIColor and UIFont. These are the same values as above rather than a
+/// second set that can drift away from them.
+enum Ink {
+    static let backdrop = UIColor(Color.backdrop)
+    static let surface = UIColor(Color.surface)
+    static let elevated = UIColor(Color.elevated)
+    static let textPrimary = UIColor(Color.textPrimary)
+    static let textSecondary = UIColor(Color.textSecondary)
+    static let seam = UIColor(Color.seam)
+    static let flame = UIColor(Color.flame)
+}
+
+extension UIFont {
+    /// The wordmark's voice, for the exported clip. Same condensed black
+    /// italic as `Font.condensed`.
+    static func condensed(_ size: CGFloat) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: .black, width: .condensed)
+        // The slant is applied as a shear rather than by asking for the italic
+        // trait. The system family has no condensed-black-italic face, so the
+        // trait request quietly matches the nearest thing it does have and
+        // hands back either an upright condensed black or a regular italic —
+        // never both. Shearing the glyphs keeps the weight and the width and
+        // always leans.
+        let shear = CGAffineTransform(a: 1, b: 0, c: CGFloat(tan(11 * Double.pi / 180)),
+                                      d: 1, tx: 0, ty: 0)
+        return UIFont(descriptor: base.fontDescriptor.withMatrix(shear), size: 0)
+    }
+}
+
+// MARK: - Components
+
+/// A card. One radius, one hairline, no gradient.
+struct CardBackground: ViewModifier {
+    var padding: CGFloat = Space.lg
+    var fill: Color = .surface
+
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(Color.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.hairline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .stroke(Color.separator, lineWidth: 1)
             }
     }
 }
 
 extension View {
-    func panel(_ padding: CGFloat = 16) -> some View { modifier(Panel(padding: padding)) }
+    func card(_ padding: CGFloat = Space.lg, fill: Color = .surface) -> some View {
+        modifier(CardBackground(padding: padding, fill: fill))
+    }
+
+    /// The standard screen gutter.
+    func screenPadding() -> some View { padding(.horizontal, Space.screen) }
 }
 
-/// A small caps label. Sentence case, normal tracking — the house style
-/// explicitly rejects mono, widely-tracked uppercase eyebrows.
+/// A quiet label above a group. Sentence case, no tracking games.
 struct SectionLabel: View {
     let text: String
+
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Color.bone.opacity(0.5))
+            .font(.caption)
+            .foregroundStyle(Color.textSecondary)
     }
 }
 
-/// The primary action. Flat fill, tight radius, no shadow.
-struct PitchButtonStyle: ButtonStyle {
-    var prominent = true
+/// The main action on a screen. Seam red, flat.
+struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(prominent ? Color.sunken : Color.bone)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.textPrimary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .background(prominent ? Color.pitch : Color.elevated,
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.vertical, Space.lg)
+            .background(Color.seam,
+                        in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7),
+                       value: configuration.isPressed)
+    }
+}
+
+/// Everything that is not the main action.
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.textPrimary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Space.lg)
+            .background(Color.elevated,
+                        in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(prominent ? .clear : Color.hairline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                    .stroke(Color.separator, lineWidth: 1)
             }
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.snappy(duration: 0.16), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7),
+                       value: configuration.isPressed)
+    }
+}
+
+/// The Film button, and the only gradient in the app besides the skeleton.
+/// It earns it: it is the one thing the whole app exists to get you to press.
+struct FilmButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.textPrimary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Space.lg)
+            .background {
+                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                    .fill(LinearGradient(colors: [Color.seam, Color.flame],
+                                         startPoint: .leading, endPoint: .trailing))
+            }
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7),
+                       value: configuration.isPressed)
+    }
+}
+
+/// A small pill, for chips and counts.
+struct Chip: View {
+    let text: String
+    var systemImage: String?
+    var tint: Color = .textSecondary
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            if let systemImage {
+                Image(systemName: systemImage).font(.caption)
+            }
+            Text(text).font(.caption)
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, Space.md)
+        .padding(.vertical, Space.sm)
+        .background(Color.elevated, in: Capsule())
+    }
+}
+
+/// A speed, in the one place the app formats one. Flame, condensed, mph.
+struct SpeedLabel: View {
+    let mph: Double
+    var size: CGFloat = TypeSize.hero
+    var showsUnit = true
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            Text("\(Int(mph.rounded()))")
+                .font(.figure(size))
+                .foregroundStyle(Color.flame)
+            if showsUnit {
+                Text("mph")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.flame.opacity(0.75))
+            }
+        }
     }
 }

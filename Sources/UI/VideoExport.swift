@@ -201,7 +201,7 @@ private final class Painter {
                 | CGBitmapInfo.byteOrder32Little.rawValue) else { return }
 
         // Core Graphics has y up; the drawing below is written that way.
-        context.setFillColor(UIColor(red: 0.035, green: 0.043, blue: 0.039, alpha: 1).cgColor)
+        context.setFillColor(Ink.backdrop.cgColor)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
         // Turn the frame the right way up, then bring it back to the origin
@@ -240,7 +240,7 @@ private final class Painter {
         // The hand's path over the last half second.
         let side = analysis.bowlingSide
         context.setLineWidth(5)
-        context.setStrokeColor(UIColor(red: 1, green: 0.847, blue: 0.29, alpha: 0.6).cgColor)
+        context.setStrokeColor(Ink.flame.withAlphaComponent(0.6).cgColor)
         context.setLineCap(.round)
         var started = false
         for i in max(0, poseFrame - Int(kin.fps * 0.5))...poseFrame {
@@ -252,7 +252,7 @@ private final class Painter {
 
         // Limbs.
         context.setLineWidth(5)
-        context.setStrokeColor(UIColor(red: 0.945, green: 0.945, blue: 0.925, alpha: 0.92).cgColor)
+        context.setStrokeColor(Ink.textPrimary.withAlphaComponent(0.92).cgColor)
         for (a, b) in Skeleton.bones {
             guard let p = frame.point(a, minConfidence: 0.25),
                   let q = frame.point(b, minConfidence: 0.25) else { continue }
@@ -262,7 +262,7 @@ private final class Painter {
         context.strokePath()
 
         // Joints.
-        context.setFillColor(UIColor(red: 1, green: 0.847, blue: 0.29, alpha: 1).cgColor)
+        context.setFillColor(Ink.flame.cgColor)
         for joint in Joint.allCases where joint != .nose {
             guard let p = frame.point(joint, minConfidence: 0.25) else { continue }
             let point = screen(p)
@@ -273,7 +273,7 @@ private final class Painter {
         if poseFrame == analysis.moments.release,
            let wrist = frame.point(side.wrist(), minConfidence: 0.2) {
             let point = screen(wrist)
-            context.setStrokeColor(UIColor(red: 0.937, green: 0.294, blue: 0.318, alpha: 1).cgColor)
+            context.setStrokeColor(Ink.seam.cgColor)
             context.setLineWidth(5)
             context.strokeEllipse(in: CGRect(x: point.x - 34, y: point.y - 34,
                                              width: 68, height: 68))
@@ -296,46 +296,45 @@ private final class Painter {
         // the clip.
         var y = videoRect.maxYInFlippedSpace(height: CGFloat(height)) + 76
 
-        text(speed?.formatted ?? "—",
-             font: .monospacedDigitSystemFont(ofSize: 210, weight: .bold),
-             colour: .white, at: CGPoint(x: left, y: y), in: context)
+        text(speed?.formatted ?? "—", font: .condensed(ExportSize.hero),
+             colour: Ink.flame, at: CGPoint(x: left, y: y), in: context)
 
         let numberWidth = (speed?.formatted ?? "—").size(withAttributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 210, weight: .bold)]).width
-        text("km/h", font: .systemFont(ofSize: 60, weight: .bold),
-             colour: UIColor(red: 0.345, green: 0.796, blue: 0.553, alpha: 1),
+            .font: UIFont.condensed(ExportSize.hero)]).width
+        text(speed?.unit ?? "mph", font: .condensed(ExportSize.unit),
+             colour: Ink.flame,
              at: CGPoint(x: left + numberWidth + 22, y: y + 96), in: context)
-        text("hand speed at release", font: .systemFont(ofSize: 29, weight: .medium),
-             colour: UIColor.white.withAlphaComponent(0.55),
+        text("hand speed at release", font: .systemFont(ofSize: ExportSize.body, weight: .medium),
+             colour: Ink.textSecondary,
              at: CGPoint(x: left + numberWidth + 24, y: y + 168), in: context)
 
         y += 268
         var x = left
         for m in supporting {
-            text(m.label, font: .systemFont(ofSize: 25, weight: .medium),
-                 colour: UIColor.white.withAlphaComponent(0.5),
+            text(m.label, font: .systemFont(ofSize: ExportSize.caption, weight: .medium),
+                 colour: Ink.textSecondary,
                  at: CGPoint(x: x, y: y), in: context)
             text("\(m.formatted) \(m.unit)",
-                 font: .monospacedDigitSystemFont(ofSize: 46, weight: .semibold),
-                 colour: .white, at: CGPoint(x: x, y: y + 34), in: context)
+                 font: .condensed(ExportSize.title),
+                 colour: Ink.textPrimary, at: CGPoint(x: x, y: y + 34), in: context)
             x += 400
         }
 
         // The loop: whoever sees this should know they can measure their own.
         y = CGFloat(height) - 170
-        context.setFillColor(UIColor(red: 0.937, green: 0.294, blue: 0.318, alpha: 1).cgColor)
+        context.setFillColor(Ink.seam.cgColor)
         context.fillEllipse(in: CGRect(x: left, y: y + 12, width: 24, height: 24))
-        text("BowlIQ", font: .systemFont(ofSize: 40, weight: .bold),
-             colour: .white, at: CGPoint(x: left + 40, y: y), in: context)
+        text("BowlIQ", font: .condensed(ExportSize.wordmark),
+             colour: Ink.textPrimary, at: CGPoint(x: left + 40, y: y), in: context)
         if let credit {
             let width = "BowlIQ".size(withAttributes: [
-                .font: UIFont.systemFont(ofSize: 40, weight: .bold)]).width
-            text("· \(credit)", font: .systemFont(ofSize: 32, weight: .medium),
-                 colour: UIColor.white.withAlphaComponent(0.55),
+                .font: UIFont.condensed(ExportSize.wordmark)]).width
+            text("· \(credit)", font: .systemFont(ofSize: ExportSize.body, weight: .medium),
+                 colour: Ink.textSecondary,
                  at: CGPoint(x: left + 56 + width, y: y + 6), in: context)
         }
-        text("How fast do you bowl?", font: .systemFont(ofSize: 30, weight: .medium),
-             colour: UIColor.white.withAlphaComponent(0.5),
+        text("How fast do you bowl?", font: .systemFont(ofSize: ExportSize.body, weight: .medium),
+             colour: Ink.textSecondary,
              at: CGPoint(x: left, y: y + 58), in: context)
 
         context.restoreGState()

@@ -25,18 +25,19 @@ struct Pose3DView: View {
                 SectionLabel(text: "Release, in 3D")
                 Spacer()
                 Text(spinning ? "Drag to look round" : "\(Int(yaw * 180 / .pi))°")
-                    .font(.readout(11))
-                    .foregroundStyle(Color.bone.opacity(0.4))
+                    .font(.figure(TypeSize.caption))
+                    .foregroundStyle(Color.textSecondary)
             }
 
             Canvas { context, size in
                 draw(in: &context, size: size)
             }
             .frame(height: 260)
-            .background(Color.sunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Color.backdrop,
+                        in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.hairline, lineWidth: 1)
+                    .stroke(Color.separator, lineWidth: 1)
             }
             .contentShape(Rectangle())
             .gesture(
@@ -58,9 +59,9 @@ struct Pose3DView: View {
                         withAnimation(.smooth(duration: 0.5)) { yaw = angle }
                     } label: {
                         Text(label)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.bone.opacity(0.75))
-                            .padding(.horizontal, 11).padding(.vertical, 7)
+                            .font(.caption)
+                            .foregroundStyle(Color.textPrimary)
+                            .padding(.horizontal, Space.md).padding(.vertical, Space.sm)
                             .background(Color.elevated, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -145,7 +146,7 @@ enum Pose3DFigure {
                 grid.move(to: ground(SIMD3(d * 3, ankle.y, -1.05)))
                 grid.addLine(to: ground(SIMD3(d * 3, ankle.y, 1.05)))
             }
-            context.stroke(grid, with: .color(Color.bone.opacity(0.07)), lineWidth: 1)
+            context.stroke(grid, with: .color(Color.textPrimary.opacity(0.07)), lineWidth: 1)
         }
 
         // Bones back to front, so the far arm passes behind the chest.
@@ -162,8 +163,8 @@ enum Pose3DFigure {
             path.move(to: p); path.addLine(to: q)
             context.stroke(path,
                            with: .color(isBowlingArm
-                                        ? Color.tele.opacity(0.6 + near * 0.4)
-                                        : Color.bone.opacity(0.45 + near * 0.5)),
+                                        ? Color.flame.opacity(0.6 + near * 0.4)
+                                        : Color.textPrimary.opacity(0.45 + near * 0.5)),
                            style: StrokeStyle(lineWidth: isBowlingArm ? 3.5 : 2.5, lineCap: .round))
         }
 
@@ -173,8 +174,8 @@ enum Pose3DFigure {
             context.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r,
                                                 width: r * 2, height: r * 2)),
                          with: .color(joint == bowlingSide.wrist()
-                                      ? Color.ball
-                                      : Color.tele.opacity(0.5 + near * 0.5)))
+                                      ? Color.seam
+                                      : Color.flame.opacity(0.5 + near * 0.5)))
         }
 
         // The head, which has no bone of its own.
@@ -182,10 +183,10 @@ enum Pose3DFigure {
             let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
             var path = Path()
             path.move(to: mid); path.addLine(to: head)
-            context.stroke(path, with: .color(Color.bone.opacity(0.7)), lineWidth: 2.5)
+            context.stroke(path, with: .color(Color.textPrimary.opacity(0.7)), lineWidth: 2.5)
             context.stroke(Path(ellipseIn: CGRect(x: head.x - 9, y: head.y - 9,
                                                   width: 18, height: 18)),
-                           with: .color(Color.bone.opacity(0.75)), lineWidth: 2)
+                           with: .color(Color.textPrimary.opacity(0.75)), lineWidth: 2)
         }
     }
 }

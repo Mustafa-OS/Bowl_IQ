@@ -22,11 +22,11 @@ struct ReplayView: View {
     private var aspect: CGFloat { CGFloat(kin.aspect) }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Space.md) {
             GeometryReader { proxy in
                 let rect = videoRect(in: proxy.size)
                 ZStack {
-                    Color.sunken
+                    Color.backdrop
                     PlayerLayer(player: player)
                         .frame(width: rect.width, height: rect.height)
                     SkeletonOverlay(analysis: analysis, frameIndex: frameIndex,
@@ -35,7 +35,7 @@ struct ReplayView: View {
                         .allowsHitTesting(false)
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { togglePlay() }
             }
@@ -53,43 +53,50 @@ struct ReplayView: View {
     // MARK: - Transport
 
     private var transport: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: Space.md) {
             Scrubber(analysis: analysis, frameIndex: $frameIndex) { pause() }
 
-            HStack(spacing: 10) {
+            HStack(spacing: Space.sm) {
                 Button { togglePlay() } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 14, weight: .bold))
-                        .frame(width: 38, height: 32)
-                        .background(Color.elevated, in: RoundedRectangle(cornerRadius: 8))
-                        .foregroundStyle(Color.bone)
+                        .font(.subheadline.weight(.bold))
+                        .frame(width: 44, height: 36)
+                        .background(Color.elevated,
+                                    in: RoundedRectangle(cornerRadius: Radius.button,
+                                                         style: .continuous))
+                        .foregroundStyle(Color.textPrimary)
                 }
                 .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: playing)
 
                 step(-1, icon: "backward.frame.fill")
                 step(1, icon: "forward.frame.fill")
 
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.xs)
 
                 ForEach([0.25, 0.5, 1.0], id: \.self) { value in
+                    let active = rate == Float(value)
                     Button {
-                        rate = Float(value)
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            rate = Float(value)
+                        }
                         if playing { player?.rate = rate }
                     } label: {
                         Text(value == 1.0 ? "1×" : "\(value == 0.25 ? "¼" : "½")×")
-                            .font(.readout(12, .semibold))
-                            .foregroundStyle(rate == Float(value) ? Color.sunken : Color.bone.opacity(0.7))
-                            .frame(width: 36, height: 32)
-                            .background(rate == Float(value) ? Color.pitch : Color.elevated,
-                                        in: RoundedRectangle(cornerRadius: 8))
+                            .font(.figure(TypeSize.caption))
+                            .foregroundStyle(active ? Color.textPrimary : Color.textSecondary)
+                            .frame(width: 40, height: 36)
+                            .background(active ? Color.seam : Color.elevated,
+                                        in: RoundedRectangle(cornerRadius: Radius.button,
+                                                             style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
 
                 Text(String(format: "%.2fs", kin.time(frameIndex)))
-                    .font(.readout(12))
-                    .foregroundStyle(Color.bone.opacity(0.45))
-                    .frame(width: 52, alignment: .trailing)
+                    .font(.figure(TypeSize.caption))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: 56, alignment: .trailing)
             }
         }
     }
@@ -101,10 +108,11 @@ struct ReplayView: View {
             seek(to: frameIndex)
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .bold))
-                .frame(width: 38, height: 32)
-                .background(Color.elevated, in: RoundedRectangle(cornerRadius: 8))
-                .foregroundStyle(Color.bone.opacity(0.8))
+                .font(.caption.weight(.bold))
+                .frame(width: 44, height: 36)
+                .background(Color.elevated,
+                            in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                .foregroundStyle(Color.textSecondary)
         }
         .buttonStyle(.plain)
     }
@@ -233,7 +241,7 @@ struct SkeletonOverlay: View {
                     let point = screen(p)
                     if started { trail.addLine(to: point) } else { trail.move(to: point); started = true }
                 }
-                context.stroke(trail, with: .color(Color.tele.opacity(0.55)),
+                context.stroke(trail, with: .color(Color.flame.opacity(0.55)),
                                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
 
@@ -245,8 +253,14 @@ struct SkeletonOverlay: View {
                 var path = Path()
                 path.move(to: screen(p))
                 path.addLine(to: screen(q))
-                context.stroke(path, with: .color(Color.bone.opacity(0.9)),
-                               style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                // The skeleton is one of the two places a gradient is allowed,
+                // and it earns it: the limbs read as lit from the flame side.
+                context.stroke(path,
+                               with: .linearGradient(
+                                Gradient(colors: [Color.textPrimary,
+                                                  Color.flame.opacity(0.75)]),
+                                startPoint: screen(p), endPoint: screen(q)),
+                               style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
 
             for joint in Joint.allCases {
@@ -254,7 +268,7 @@ struct SkeletonOverlay: View {
                 let point = screen(p)
                 context.fill(Path(ellipseIn: CGRect(x: point.x - 2.5, y: point.y - 2.5,
                                                     width: 5, height: 5)),
-                             with: .color(Color.tele))
+                             with: .color(Color.flame))
             }
 
             // The decisive moment, and only that.
@@ -263,7 +277,7 @@ struct SkeletonOverlay: View {
                 let point = screen(wrist)
                 context.stroke(Path(ellipseIn: CGRect(x: point.x - 15, y: point.y - 15,
                                                       width: 30, height: 30)),
-                               with: .color(Color.ball), lineWidth: 2)
+                               with: .color(Color.seam), lineWidth: 2.5)
             }
         }
     }
@@ -284,18 +298,18 @@ struct Scrubber: View {
                 Capsule().fill(Color.elevated).frame(height: 4)
 
                 Capsule()
-                    .fill(Color.bone.opacity(0.25))
+                    .fill(Color.textSecondary)
                     .frame(width: width * CGFloat(frameIndex) / CGFloat(count), height: 4)
 
                 marker(analysis.moments.backFootContact, count: count, width: width,
-                       colour: Color.bone.opacity(0.45))
+                       colour: Color.textSecondary)
                 marker(analysis.moments.frontFootContact, count: count, width: width,
-                       colour: Color.tele)
-                marker(analysis.moments.release, count: count, width: width, colour: Color.ball)
+                       colour: Color.flame)
+                marker(analysis.moments.release, count: count, width: width, colour: Color.seam)
 
                 Circle()
-                    .fill(Color.bone)
-                    .frame(width: 13, height: 13)
+                    .fill(Color.textPrimary)
+                    .frame(width: 14, height: 14)
                     .offset(x: width * CGFloat(frameIndex) / CGFloat(count) - 6.5)
             }
             .frame(height: 22)

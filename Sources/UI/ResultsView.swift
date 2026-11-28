@@ -15,7 +15,7 @@ struct ResultsView: View {
     var body: some View {
         ScrollViewReader { scroller in
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Space.lg) {
                 header
                 hero
                 ReplayView(analysis: analysis, frameIndex: $frameIndex,
@@ -29,15 +29,18 @@ struct ResultsView: View {
                 metrics
                 footnote
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 36)
+            .screenPadding()
+            .padding(.bottom, Space.xxl)
         }
-        .background(Color.ground.ignoresSafeArea())
+        .background(Color.backdrop.ignoresSafeArea())
         .scrollIndicators(.hidden)
+        .sensoryFeedback(.success, trigger: exporting) { was, now in was && !now }
         .task {
             guard ProcessInfo.processInfo.arguments.contains("-3d") else { return }
             try? await Task.sleep(for: .milliseconds(900))
-            withAnimation { scroller.scrollTo("pose3d", anchor: .center) }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
+                scroller.scrollTo("pose3d", anchor: .center)
+            }
         }
         .onAppear {
             frameIndex = analysis.moments.release
@@ -54,12 +57,12 @@ struct ResultsView: View {
     // MARK: - Pieces
 
     private var header: some View {
-        HStack {
+        HStack(spacing: Space.md) {
             Button { model.reset() } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.bone.opacity(0.7))
-                    .frame(width: 36, height: 36)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(width: 40, height: 40)
                     .background(Color.elevated, in: Circle())
             }
             .buttonStyle(.plain)
@@ -67,79 +70,79 @@ struct ResultsView: View {
             Spacer()
 
             Text(analysis.clipName)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.bone.opacity(0.75))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.textSecondary)
 
             Spacer()
 
             Button { export() } label: {
                 ZStack {
-                    Circle().fill(Color.pitch).frame(width: 36, height: 36)
+                    Circle().fill(Color.seam).frame(width: 40, height: 40)
                     if exporting {
                         Circle()
                             .trim(from: 0, to: exportProgress)
-                            .stroke(Color.sunken, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .stroke(Color.textPrimary,
+                                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                            .frame(width: 26, height: 26)
+                            .frame(width: 28, height: 28)
                     } else {
                         Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.sunken)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.textPrimary)
                     }
                 }
             }
             .buttonStyle(.plain)
             .disabled(exporting)
         }
-        .padding(.top, 6)
+        .padding(.top, Space.sm)
     }
 
     /// The number people came for.
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .lastTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .lastTextBaseline, spacing: Space.sm) {
                 Text(speed?.formatted ?? "—")
-                    .font(.readout(68, .bold))
-                    .foregroundStyle(Color.bone)
+                    .font(.figure(TypeSize.hero))
+                    .foregroundStyle(Color.flame)
                     .contentTransition(.numericText())
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("km/h")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color.pitchLight)
+                    Text("mph")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(Color.flame.opacity(0.75))
                     Text("hand speed")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.bone.opacity(0.45))
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
             }
             Text(speed?.isAvailable == true
                  ? "At release, \(analysis.bowlingSide.label.lowercased())-arm. An indication, not a radar gun."
                  : speed?.detail ?? "")
-                .font(.system(size: 12.5))
-                .foregroundStyle(Color.bone.opacity(0.5))
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var controls: some View {
-        HStack(spacing: 8) {
-            Toggle(isOn: $showsSkeleton) {
-                Label("Skeleton", systemImage: "figure.cricket")
-                    .font(.system(size: 13, weight: .medium))
+        HStack(spacing: Space.sm) {
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                    showsSkeleton.toggle()
+                }
+            } label: {
+                Chip(text: "Skeleton", systemImage: "figure.cricket",
+                     tint: showsSkeleton ? Color.textPrimary : Color.textSecondary)
             }
-            .toggleStyle(.button)
-            .tint(Color.pitch)
-            .foregroundStyle(Color.bone)
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: showsSkeleton)
 
             Button {
                 frameIndex = analysis.moments.release
             } label: {
-                Label("Jump to release", systemImage: "smallcircle.filled.circle")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.ball)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.ball.opacity(0.13), in: RoundedRectangle(cornerRadius: 8))
+                Chip(text: "Jump to release", systemImage: "smallcircle.filled.circle",
+                     tint: Color.seam)
             }
             .buttonStyle(.plain)
 
@@ -148,10 +151,10 @@ struct ResultsView: View {
     }
 
     private var moments: some View {
-        HStack(spacing: 8) {
-            momentChip("Back foot", analysis.moments.backFootContact, Color.bone.opacity(0.45))
-            momentChip("Front foot", analysis.moments.frontFootContact, Color.tele)
-            momentChip("Release", analysis.moments.release, Color.ball)
+        HStack(spacing: Space.sm) {
+            momentChip("Back foot", analysis.moments.backFootContact, Color.textSecondary)
+            momentChip("Front foot", analysis.moments.frontFootContact, Color.flame)
+            momentChip("Release", analysis.moments.release, Color.seam)
         }
     }
 
@@ -159,49 +162,50 @@ struct ResultsView: View {
         Button {
             if let index { frameIndex = index }
         } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Circle().fill(colour).frame(width: 5, height: 5)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.xs) {
+                    Circle().fill(colour).frame(width: 6, height: 6)
                     Text(label)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Color.bone.opacity(0.6))
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Text(index.map { String(format: "%.2fs", analysis.kinematics.time($0)) } ?? "—")
-                    .font(.readout(13, .semibold))
-                    .foregroundStyle(index == nil ? Color.bone.opacity(0.3) : Color.bone)
+                    .font(.figure(TypeSize.body))
+                    .foregroundStyle(index == nil ? Color.textSecondary : Color.textPrimary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .panel(11)
+            .card(Space.md)
         }
         .buttonStyle(.plain)
         .disabled(index == nil)
     }
 
     private var metrics: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.md) {
             SectionLabel(text: "The action")
             ForEach(analysis.measurements.filter { $0.key != "release_hand_speed" }) { m in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(m.label)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.bone.opacity(m.isAvailable ? 0.95 : 0.45))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(m.isAvailable ? Color.textPrimary
+                                                           : Color.textSecondary)
                         Text(m.detail)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.bone.opacity(0.45))
+                            .font(.caption)
+                            .foregroundStyle(Color.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 6)
-                    HStack(alignment: .lastTextBaseline, spacing: 3) {
+                    Spacer(minLength: Space.sm)
+                    HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
                         Text(m.formatted)
-                            .font(.readout(20, .semibold))
-                            .foregroundStyle(m.isAvailable ? Color.pitchLight : Color.bone.opacity(0.3))
+                            .font(.figure(TypeSize.title))
+                            .foregroundStyle(m.isAvailable ? Color.flame : Color.textSecondary)
                         Text(m.unit)
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.bone.opacity(0.4))
+                            .font(.caption)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
-                .panel(13)
+                .card(Space.lg)
             }
         }
     }
@@ -210,8 +214,8 @@ struct ResultsView: View {
         Text("Measured on this phone from \(analysis.kinematics.frameCount) frames. "
              + "Distances are scaled by your height (\(Int(model.statureCM)) cm). "
              + "BowlIQ describes movement; it does not diagnose injury.")
-            .font(.system(size: 11))
-            .foregroundStyle(Color.bone.opacity(0.35))
+            .font(.caption)
+            .foregroundStyle(Color.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 

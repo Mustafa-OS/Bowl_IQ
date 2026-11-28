@@ -9,7 +9,7 @@ struct BowlIQApp: App {
             RootView()
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .tint(Color.pitch)
+                .tint(Color.seam)
         }
     }
 }
@@ -24,7 +24,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Color.ground.ignoresSafeArea()
+            Color.backdrop.ignoresSafeArea()
 
             switch model.stage {
             case .home:
@@ -43,7 +43,7 @@ struct RootView: View {
                         Label("Analyse", systemImage: "figure.cricket")
                     }
                 }
-                .tint(Color.pitch)
+                .tint(Color.seam)
                 .transition(.opacity)
             case .analysing(let name):
                 AnalysingView(name: name)
@@ -58,7 +58,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.smooth(duration: 0.35), value: model.stage)
+        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: model.stage)
     }
 }
 
@@ -77,39 +77,40 @@ struct AnalysingView: View {
     }
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: Space.xl) {
             Spacer()
 
             ZStack {
                 Circle()
-                    .stroke(Color.hairline, lineWidth: 3)
+                    .stroke(Color.separator, lineWidth: 3)
                 Circle()
                     .trim(from: 0, to: model.progress)
-                    .stroke(Color.pitch, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .stroke(Color.seam, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.2), value: model.progress)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.9),
+                               value: model.progress)
                 Text("\(Int(model.progress * 100))")
-                    .font(.readout(26, .bold))
-                    .foregroundStyle(Color.bone)
+                    .font(.figure(TypeSize.title))
+                    .foregroundStyle(Color.textPrimary)
             }
             .frame(width: 104, height: 104)
 
-            VStack(spacing: 6) {
+            VStack(spacing: Space.sm) {
                 Text(stageText)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.bone)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
                 Text(name)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.bone.opacity(0.5))
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textSecondary)
             }
 
             Text("All on this phone. Nothing is uploaded.")
-                .font(.system(size: 12))
-                .foregroundStyle(Color.bone.opacity(0.35))
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
 
             Spacer()
         }
-        .padding(28)
+        .padding(Space.xl)
     }
 }
 
@@ -118,23 +119,23 @@ struct FailureView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: Space.lg) {
             Spacer()
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 32))
-                .foregroundStyle(Color.tele)
+                .font(.title)
+                .foregroundStyle(Color.flame)
             Text("Couldn't measure this one")
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(Color.bone)
+                .font(.title)
+                .foregroundStyle(Color.textPrimary)
             Text(message)
-                .font(.system(size: 14))
-                .foregroundStyle(Color.bone.opacity(0.6))
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Try another clip") { model.reset() }
-                .buttonStyle(PitchButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
         }
-        .padding(28)
+        .padding(Space.xl)
     }
 }
