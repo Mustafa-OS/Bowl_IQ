@@ -32,5 +32,13 @@ nonisolated struct SampleClip: Identifiable, Hashable, Sendable {
               detail: "County T20", hasArchive: true),
     ]
 
+    /// The ones the app can actually measure.
+    ///
+    /// A clip without landmarks has to go through Vision live, which does not
+    /// run in the Simulator at all and, for the wide footage this excludes,
+    /// finds nobody on a device either. Offering a button that cannot work is
+    /// worse than offering five that do.
+    static let analysable: [SampleClip] = all.filter(\.hasArchive)
+
     static func clip(_ id: String) -> SampleClip? { all.first { $0.id == id } }
 }

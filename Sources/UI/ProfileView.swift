@@ -108,17 +108,7 @@ struct ProfileView: View {
             // Initials rather than a photo. There is no account and no
             // upload, so there is no avatar to fetch — and a ring of gold is
             // a better badge than a grey silhouette.
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [Color.elevated, Color.surface],
-                                         startPoint: .top, endPoint: .bottom))
-                Circle()
-                    .strokeBorder(Color.gold.opacity(0.7), lineWidth: 2)
-                Text(initials)
-                    .font(.condensed(TypeSize.title))
-                    .foregroundStyle(Color.textPrimary)
-            }
-            .frame(width: 72, height: 72)
+            Avatar(name: model.displayName, size: 72, isYou: true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.displayName)
@@ -134,12 +124,6 @@ struct ProfileView: View {
             }
             Spacer(minLength: 0)
         }
-    }
-
-    private var initials: String {
-        let parts = model.displayName.split(separator: " ").prefix(2)
-        let letters = parts.compactMap { $0.first }.map(String.init)
-        return letters.isEmpty ? "?" : letters.joined().uppercased()
     }
 
     private var homeClub: String {

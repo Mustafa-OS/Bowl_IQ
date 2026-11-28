@@ -5,8 +5,8 @@ struct DiscoverView: View {
     @Environment(AppModel.self) private var model
     @State private var sort: Sort = .trending
     @State private var loading = true
-    /// Which card the bowler ring last sent us to.
-    @State private var focused: String?
+    /// The clip a ring opened.
+    @State private var opened: ClipItem?
 
     enum Sort: String, CaseIterable, Hashable {
         case trending = "Trending"
@@ -74,12 +74,7 @@ struct DiscoverView: View {
         // more use than a circle going round.
         .redacted(reason: loading ? .placeholder : [])
         .refreshable { await refresh() }
-        .onChange(of: focused) { _, id in
-            guard let id else { return }
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) {
-                scroller.scrollTo(id, anchor: .center)
-            }
-        }
+        .sheet(item: $opened) { ClipSheet(item: $0) }
         .task {
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.easeOut(duration: 0.25)) { loading = false }
@@ -90,11 +85,21 @@ struct DiscoverView: View {
 
     // MARK: - Pieces
 
-    /// A ring of the people in the feed, newest first.
-    ///
-    /// No photographs to show — there is no account and nothing is uploaded —
-    /// so each ring holds the bowler's initials over a frame of their own
-    /// clip, and tapping one scrolls the feed to them.
+    /// A ring of the people who bowled most recently. Tap one and their
+    /// delivery opens, the way a story does.
+    private var stories: [ClipItem] {
+        // One ring per bowler, their most recent delivery. Without the
+        // dedupe a five-ball net session fills the whole row with your own
+        // face and the row stops being a row of people.
+        var seen = Set<String>()
+        return model.feedItems()
+            .sorted { $0.date > $1.date }
+            .filter { seen.insert($0.bowler).inserted }
+            .prefix(18)
+            .map { $0 }
+    }
+
+    /// The ring itself: a frame of each bowler's own clip, newest first.
     /// The numbers across the top, the way every activity feed opens.
     private var statBar: some View {
         ScrollView(.horizontal) {
@@ -161,12 +166,8 @@ struct DiscoverView: View {
     private var bowlers: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Space.md) {
-                ForEach(model.feedItems()) { item in
-                    Button {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                            focused = item.id
-                        }
-                    } label: {
+                ForEach(stories) { item in
+                    Button { opened = item } label: {
                         VStack(spacing: Space.xs) {
                             ZStack {
                                 Circle()
@@ -180,6 +181,11 @@ struct DiscoverView: View {
                                               seconds: item.releaseTime ?? 0.8)
                                     .clipShape(Circle())
                                     .padding(4)
+                                // Who it is, bottom-right, the way every
+                                // story row marks its author.
+                                Avatar(name: item.bowler, size: 22,
+                                       isYou: item.bowler == "You")
+                                    .offset(x: 20, y: 20)
                             }
                             .frame(width: 62, height: 62)
 
