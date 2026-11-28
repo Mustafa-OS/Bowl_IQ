@@ -222,8 +222,29 @@ struct NetsSummaryView: View {
                 }
 
                 ForEach(session.balls) { ball in
-                    NetsBallRow(ball: ball, isFastest: ball.speedMPH != nil
-                                && ball.speedMPH == session.fastestMPH)
+                    if let url = ball.clipURL, let mph = ball.speedMPH {
+                        VStack(alignment: .leading, spacing: Space.sm) {
+                            HStack(spacing: Space.sm) {
+                                Text("Ball \(ball.number)")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.textPrimary)
+                                if mph == session.fastestMPH {
+                                    Text("FASTEST")
+                                        .font(.caption2.weight(.black))
+                                        .foregroundStyle(Color.backdrop)
+                                        .padding(.horizontal, Space.sm)
+                                        .padding(.vertical, 2)
+                                        .background(Color.flame, in: Capsule())
+                                }
+                            }
+                            ClipCard(item: ClipItem(
+                                id: ball.id.uuidString, videoURL: url,
+                                bowler: "You", club: "Nets session", speedMPH: mph,
+                                releaseTime: Clipper.before))
+                        }
+                    } else {
+                        NetsBallRow(ball: ball, isFastest: false)
+                    }
                 }
 
                 Button("Done") { onClose() }

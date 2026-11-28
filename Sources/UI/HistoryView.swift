@@ -16,7 +16,14 @@ struct HistoryView: View {
                     empty
                 } else {
                     ForEach(model.history) { entry in
-                        row(entry)
+                        ClipCard(item: entry.item(bowler: "You", club: "Your clips"))
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    model.deleteHistory(entry)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                     }
                 }
             }

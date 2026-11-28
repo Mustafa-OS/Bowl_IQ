@@ -13,8 +13,8 @@ struct DiscoverView: View {
                     .font(.hero)
                     .foregroundStyle(Color.textPrimary)
 
-                ForEach(Clubs.posts) { post in
-                    PostCard(post: post)
+                ForEach(model.feedItems()) { item in
+                    ClipCard(item: item)
                 }
             }
             .screenPadding()
@@ -23,5 +23,18 @@ struct DiscoverView: View {
         }
         .scrollIndicators(.hidden)
         .background(Color.backdrop.ignoresSafeArea())
+        .task {
+            // Verification hook: render the share card and write it out.
+            guard ProcessInfo.processInfo.arguments.contains("-story"),
+                  let item = model.feedItems().first else { return }
+            guard let image = await StoryCard.render(item: item,
+                                                     rank: model.rank(of: item)) else { return }
+            let renderer = ImageRenderer(content: image)
+            renderer.scale = 1
+            if let data = renderer.uiImage?.pngData() {
+                try? data.write(to: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("story.png"))
+            }
+        }
     }
 }

@@ -299,6 +299,11 @@ enum Thumbnails {
 
     static func frame(of url: URL, at seconds: Double,
                       maxSize: CGFloat = 600) async -> Image? {
+        await uiFrame(of: url, at: seconds, maxSize: maxSize).map(Image.init(uiImage:))
+    }
+
+    static func uiFrame(of url: URL, at seconds: Double,
+                        maxSize: CGFloat = 600) async -> UIImage? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: maxSize, height: maxSize)
@@ -306,6 +311,6 @@ enum Thumbnails {
         generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
         guard let cg = try? await generator.image(
             at: CMTime(seconds: seconds, preferredTimescale: 600)).image else { return nil }
-        return Image(uiImage: UIImage(cgImage: cg))
+        return UIImage(cgImage: cg)
     }
 }
