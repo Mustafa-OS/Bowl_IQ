@@ -13,6 +13,7 @@ struct ResultsView: View {
     private var speed: Measurement? { analysis.measurement("release_hand_speed") }
 
     var body: some View {
+        ScrollViewReader { scroller in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
@@ -21,6 +22,10 @@ struct ResultsView: View {
                            showsSkeleton: showsSkeleton)
                 controls
                 moments
+                if let pose = analysis.pose3D, pose.isUsable {
+                    Pose3DView(pose: pose, bowlingSide: analysis.bowlingSide)
+                        .id("pose3d")
+                }
                 metrics
                 footnote
             }
@@ -29,6 +34,11 @@ struct ResultsView: View {
         }
         .background(Color.ground.ignoresSafeArea())
         .scrollIndicators(.hidden)
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("-3d") else { return }
+            try? await Task.sleep(for: .milliseconds(900))
+            withAnimation { scroller.scrollTo("pose3d", anchor: .center) }
+        }
         .onAppear {
             frameIndex = analysis.moments.release
             // Screenshot/verification hook: render the share clip on open and
@@ -37,6 +47,7 @@ struct ResultsView: View {
         }
         .sheet(item: $sharing) { payload in
             ShareSheet(items: [payload.url])
+        }
         }
     }
 

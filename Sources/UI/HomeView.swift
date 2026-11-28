@@ -43,9 +43,10 @@ struct HomeView: View {
 
     private var masthead: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ReleaseMark()
-                .frame(height: 112)
+            ReleaseMark(pose: model.heroPose)
+                .frame(height: 180)
                 .frame(maxWidth: .infinity)
+                .padding(.top, 10)
 
             Text("BowlIQ")
                 .font(.display(34))
@@ -139,40 +140,28 @@ struct HomeView: View {
     }
 }
 
-/// The mark: a ball on its seam, drawn as the arc it travels. Broadcast
-/// geometry rather than an illustration of a cricket ball — the design rules
-/// rule out clip-art, and a drawn arc says "trajectory" on its own.
+/// The mark: the release position, turning.
+///
+/// Not an illustration of a cricket ball — the house rules rule out clip-art,
+/// and this is better than an illustration anyway. It is a real bowler's real
+/// release, read off a real clip in three dimensions, turning slowly so the
+/// first thing anyone sees is the thing the app does.
 struct ReleaseMark: View {
-    @State private var sweep: CGFloat = 0
+    let pose: Pose3D?
+    @State private var yaw: Double = 0.3
 
     var body: some View {
         Canvas { context, size in
-            let w = size.width, h = size.height
-            let start = CGPoint(x: w * 0.12, y: h * 0.82)
-            let peak = CGPoint(x: w * 0.5, y: h * 0.06)
-            let end = CGPoint(x: w * 0.88, y: h * 0.72)
-
-            var arc = Path()
-            arc.move(to: start)
-            arc.addQuadCurve(to: end, control: CGPoint(x: peak.x, y: peak.y - h * 0.3))
-
-            context.stroke(arc.trimmedPath(from: 0, to: sweep),
-                           with: .color(Color.tele.opacity(0.85)),
-                           style: StrokeStyle(lineWidth: 2, lineCap: .round))
-
-            // The ball, at the head of the arc.
-            if sweep > 0.02, let point = arc.trimmedPath(from: max(sweep - 0.001, 0), to: sweep)
-                .currentPoint {
-                context.fill(Path(ellipseIn: CGRect(x: point.x - 7, y: point.y - 7,
-                                                    width: 14, height: 14)),
-                             with: .color(Color.ball))
-                context.stroke(Path(ellipseIn: CGRect(x: point.x - 11, y: point.y - 11,
-                                                      width: 22, height: 22)),
-                               with: .color(Color.ball.opacity(0.35)), lineWidth: 1)
-            }
+            guard let pose else { return }
+            Pose3DFigure.draw(pose: pose, bowlingSide: .right, yaw: yaw, pitch: 0.1,
+                              in: &context, size: size, scale: Double(size.height) * 0.34,
+                              showsGround: false)
         }
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.4)) { sweep = 1 }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(33))
+                yaw += 0.007
+            }
         }
     }
 }
