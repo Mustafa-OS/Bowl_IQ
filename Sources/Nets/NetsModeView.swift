@@ -65,7 +65,8 @@ struct NetsModeView: View {
             Color.backdrop.opacity(0.35).ignoresSafeArea()
 
             if let pose = session.livePose {
-                LivePoseOverlay(frame: pose, arm: model.bowlingArm)
+                LivePoseOverlay(frame: pose, arm: model.bowlingArm,
+                                trail: session.handTrail)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }

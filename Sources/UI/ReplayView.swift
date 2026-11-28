@@ -33,6 +33,10 @@ struct ReplayView: View {
                     Color.backdrop
                     PlayerLayer(player: player)
                         .frame(width: rect.width, height: rect.height)
+                        .overlay {
+                            Color.backdrop.opacity(showsSkeleton
+                                                   ? PoseTelestration.videoDim : 0)
+                        }
                     SkeletonOverlay(analysis: analysis, frameIndex: frameIndex,
                                     showsSkeleton: showsSkeleton, showsTrail: showsTrail)
                         .frame(width: rect.width, height: rect.height)
@@ -224,78 +228,39 @@ final class PlayerHostView: UIView {
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }
 
-/// Broadcast telestration: bone-white limbs, yellow joints, a yellow trail on
-/// the bowling hand, and red reserved for the one frame the ball leaves.
+/// The skeleton over the replay. The drawing itself lives in
+/// `PoseTelestration`, shared with the live camera and the exported clip.
 struct SkeletonOverlay: View {
     let analysis: Analysis
     let frameIndex: Int
     var showsSkeleton = true
     var showsTrail = true
-    /// Set by the results screen's slow-motion toggle; nil leaves the
-    /// transport's own speed buttons in charge.
-    var forcedRate: Float?
-    var maxHeight: CGFloat = 420
 
     var body: some View {
         Canvas { context, size in
             let kin = analysis.kinematics
             guard kin.frames.indices.contains(frameIndex) else { return }
-            let frame = kin.frames[frameIndex]
-
-            func screen(_ p: CGPoint) -> CGPoint {
-                // Vision's origin is bottom-left with y up; the screen's is
-                // top-left with y down.
-                CGPoint(x: p.x * size.width, y: (1 - p.y) * size.height)
+            let trail = showsTrail
+                ? PoseTelestration.trail(from: kin.frames, upTo: frameIndex,
+                                         arm: analysis.bowlingSide)
+                : []
+            if showsSkeleton || !trail.isEmpty {
+                PoseTelestration.draw(frame: kin.frames[frameIndex],
+                                      arm: analysis.bowlingSide,
+                                      in: &context, size: size,
+                                      lineWidth: showsSkeleton ? PoseTelestration.lineWidth : 0,
+                                      trail: trail,
+                                      frontLeg: analysis.frontSide)
             }
 
-            if showsTrail {
-                // Where the bowling hand has been, over the last half second.
-                let side = analysis.bowlingSide
-                var trail = Path()
-                var started = false
-                let from = max(0, frameIndex - Int(kin.fps * 0.5))
-                for i in from...frameIndex {
-                    guard let p = kin.frames[i].point(side.wrist(), minConfidence: 0.3) else { continue }
-                    let point = screen(p)
-                    if started { trail.addLine(to: point) } else { trail.move(to: point); started = true }
-                }
-                context.stroke(trail, with: .color(Color.flame.opacity(0.55)),
-                               style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            }
-
-            guard showsSkeleton else { return }
-
-            for (a, b) in Skeleton.bones {
-                guard let p = frame.point(a, minConfidence: 0.25),
-                      let q = frame.point(b, minConfidence: 0.25) else { continue }
-                var path = Path()
-                path.move(to: screen(p))
-                path.addLine(to: screen(q))
-                // The skeleton is one of the two places a gradient is allowed,
-                // and it earns it: the limbs read as lit from the flame side.
-                context.stroke(path,
-                               with: .linearGradient(
-                                Gradient(colors: [Color.textPrimary,
-                                                  Color.flame.opacity(0.75)]),
-                                startPoint: screen(p), endPoint: screen(q)),
-                               style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            }
-
-            for joint in Joint.allCases {
-                guard joint != .nose, let p = frame.point(joint, minConfidence: 0.25) else { continue }
-                let point = screen(p)
-                context.fill(Path(ellipseIn: CGRect(x: point.x - 2.5, y: point.y - 2.5,
-                                                    width: 5, height: 5)),
-                             with: .color(Color.flame))
-            }
-
-            // The decisive moment, and only that.
+            // The one frame the ball leaves the hand.
             if frameIndex == analysis.moments.release,
-               let wrist = frame.point(analysis.bowlingSide.wrist(), minConfidence: 0.2) {
-                let point = screen(wrist)
-                context.stroke(Path(ellipseIn: CGRect(x: point.x - 15, y: point.y - 15,
-                                                      width: 30, height: 30)),
-                               with: .color(Color.seam), lineWidth: 2.5)
+               let wrist = kin.frames[frameIndex].point(analysis.bowlingSide.wrist(),
+                                                        minConfidence: 0.2) {
+                let point = CGPoint(x: wrist.x * size.width, y: (1 - wrist.y) * size.height)
+                context.stroke(Path(ellipseIn: CGRect(x: point.x - 18, y: point.y - 18,
+                                                      width: 36, height: 36)),
+                               with: .color(Color.seam), lineWidth: 3)
             }
         }
     }

@@ -216,6 +216,10 @@ private final class Painter {
                              height: crop.height * full.height)
         if let cg = ciContext.createCGImage(ci, from: cropped) {
             context.draw(cg, in: videoRect)
+            // Take a little light out of the clip so the telestration reads.
+            context.setFillColor(Ink.backdrop.withAlphaComponent(
+                PoseTelestration.videoDim).cgColor)
+            context.fill(videoRect)
         }
 
         drawTelestration(poseFrame: poseFrame, in: context)
@@ -250,23 +254,33 @@ private final class Painter {
         }
         if started { context.strokePath() }
 
-        // Limbs.
-        context.setLineWidth(5)
-        context.setStrokeColor(Ink.textPrimary.withAlphaComponent(0.92).cgColor)
+        // Limbs, coloured by what they are: the bowling arm is the thing
+        // being measured, the front leg the thing being braced. Same scheme
+        // as the app's own overlay, scaled up for a 1080-wide canvas.
+        let front = analysis.frontSide
+        context.setLineCap(.round)
         for (a, b) in Skeleton.bones {
             guard let p = frame.point(a, minConfidence: 0.25),
                   let q = frame.point(b, minConfidence: 0.25) else { continue }
+            context.setLineWidth(11)
+            context.setStrokeColor(UIColor(PoseTelestration.colour(a, b, arm: side,
+                                                                   frontLeg: front)).cgColor)
             context.move(to: screen(p))
             context.addLine(to: screen(q))
+            context.strokePath()
         }
-        context.strokePath()
 
-        // Joints.
-        context.setFillColor(Ink.flame.cgColor)
-        for joint in Joint.allCases where joint != .nose {
+        // Joints, each glowing in its own colour.
+        for joint in Joint.allCases where joint != .nose && joint != .root {
             guard let p = frame.point(joint, minConfidence: 0.25) else { continue }
             let point = screen(p)
-            context.fillEllipse(in: CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12))
+            let tint = UIColor(PoseTelestration.jointColour(joint, arm: side, frontLeg: front))
+            context.saveGState()
+            context.setShadow(offset: .zero, blur: 14, color: tint.cgColor)
+            context.setFillColor(tint.cgColor)
+            context.fillEllipse(in: CGRect(x: point.x - 8, y: point.y - 8,
+                                           width: 16, height: 16))
+            context.restoreGState()
         }
 
         // The decisive moment.
