@@ -16,6 +16,10 @@ struct BowlIQApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var screen = Screen.discover
+
+    /// Named Screen, not Tab: SwiftUI has its own Tab and the two collide.
+    enum Screen: Hashable { case discover, analyse }
 
     var body: some View {
         ZStack {
@@ -23,8 +27,23 @@ struct RootView: View {
 
             switch model.stage {
             case .home:
-                HomeView()
-                    .transition(.opacity)
+                // Two tabs, and that is the whole of the navigation. The map
+                // is what the app is; everything else is one button.
+                TabView(selection: $screen) {
+                    Tab(value: Screen.discover) {
+                        ClubMapView()
+                    } label: {
+                        Label("Discover", systemImage: "map.fill")
+                    }
+
+                    Tab(value: Screen.analyse) {
+                        HomeView()
+                    } label: {
+                        Label("Analyse", systemImage: "figure.cricket")
+                    }
+                }
+                .tint(Color.pitch)
+                .transition(.opacity)
             case .analysing(let name):
                 AnalysingView(name: name)
                     .transition(.opacity)

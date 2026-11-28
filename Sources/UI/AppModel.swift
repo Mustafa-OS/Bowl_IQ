@@ -114,6 +114,42 @@ final class AppModel {
         }
     }
 
+    // MARK: - Likes
+    //
+    // Local to the phone. There is no account and no server, so a like is a
+    // mark you put on something rather than a number you add to — which is
+    // honest about what this is, and still the right gesture to build on.
+    private(set) var likes: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: "likes") ?? [])
+
+    func isLiked(_ id: String) -> Bool { likes.contains(id) }
+
+    func toggleLike(_ id: String) {
+        if likes.contains(id) { likes.remove(id) } else { likes.insert(id) }
+        UserDefaults.standard.set(Array(likes), forKey: "likes")
+    }
+
+    /// Render a share clip for a posted delivery, running the real pipeline
+    /// rather than handing back the source video.
+    func exportShareClip(url: URL, archiveName: String?,
+                         completion: @escaping (URL?) -> Void) async {
+        let stature = statureCM / 100
+        let clip: PoseExtractor.Clip
+        if let archived = archiveName.flatMap(ClipArchive.bundled)?.clip {
+            clip = archived
+        } else if let live = try? await extractor.extract(url: url, progress: { _ in }) {
+            clip = live
+        } else {
+            completion(nil); return
+        }
+        guard let result = Analyser.analyse(clip: clip, url: url, name: "",
+                                            statureMetres: stature) else {
+            completion(nil); return
+        }
+        let made = await VideoExport.render(analysis: result) { _ in }
+        completion(made)
+    }
+
     func reset() {
         analysis = nil
         progress = 0
