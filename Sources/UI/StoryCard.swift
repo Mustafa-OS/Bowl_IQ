@@ -10,16 +10,17 @@ import UIKit
 /// else is small.
 enum StoryCard {
 
-    static func render(item: ClipItem, rank: Int?) async -> Image? {
-        var release = item.releaseTime
-        if release == nil { release = await releaseTime(for: item) }
-        let frameTime = release ?? 0.8
+    static func render(item: ClipItem, rank: Int?, field: Int = 0) async -> Image? {
+        // The same reading of the clip the feed card uses, so the card that
+        // leaves the app and the card inside it agree about which arm bowls
+        // and which frame the ball left.
+        let insight = ClipInsights.shared.insight(for: item)
+        let frameTime = insight?.releaseTime ?? item.releaseTime ?? 0.8
         guard let still = await Thumbnails.uiFrame(of: item.videoURL, at: frameTime,
                                                    maxSize: 1600) else { return nil }
-        let pose = await poseFrame(for: item, at: frameTime)
 
-        let card = StoryCardView(item: item, rank: rank,
-                                 still: Image(uiImage: still), pose: pose)
+        let card = StoryCardView(item: item, rank: rank, field: field,
+                                 still: Image(uiImage: still), insight: insight)
             .frame(width: 1080, height: 1920)
 
         let renderer = ImageRenderer(content: card)
@@ -28,47 +29,40 @@ enum StoryCard {
         guard let image = renderer.uiImage else { return nil }
         return Image(uiImage: image)
     }
-
-    /// Where the ball leaves the hand, if the clip's landmarks are bundled.
-    private static func releaseTime(for item: ClipItem) async -> Double? {
-        guard let archive = item.archiveName.flatMap(ClipArchive.bundled) else { return nil }
-        let analysis = Analyser.analyse(clip: archive.clip, url: item.videoURL,
-                                        name: "", statureMetres: 1.78)
-        return analysis.map { $0.kinematics.time($0.moments.release) }
-    }
-
-    private static func poseFrame(for item: ClipItem, at time: Double) async -> PoseFrame? {
-        guard let archive = item.archiveName.flatMap(ClipArchive.bundled) else { return nil }
-        return archive.clip.frames.min { a, b in
-            abs(a.time - time) < abs(b.time - time)
-        }
-    }
 }
 
 private struct StoryCardView: View {
     let item: ClipItem
     let rank: Int?
+    let field: Int
     let still: Image
-    let pose: PoseFrame?
+    let insight: ClipInsight?
 
     var body: some View {
         ZStack {
             Color.backdrop
 
-            // The frame, filling the top two thirds.
+            // The frame, across the top two thirds — fitted, not filled.
+            // The landmarks are in the clip's own normalised space, so a
+            // cropped picture puts the skeleton beside the bowler instead of
+            // on them, and the one thing this card has to prove is that a
+            // machine looked at the body.
             ZStack {
                 still
                     .resizable()
-                    .aspectRatio(contentMode: .fill)
-                if let pose {
-                    GeometryReader { proxy in
-                        Canvas { context, size in
-                            PoseTelestration.draw(frame: pose, arm: .right, in: &context,
-                                                  size: size, lineWidth: 10, trail: [])
+                    .aspectRatio(contentMode: .fit)
+                    .overlay {
+                        if let insight {
+                            Canvas { context, size in
+                                PoseTelestration.draw(frame: insight.releaseFrame,
+                                                      arm: insight.arm,
+                                                      in: &context, size: size,
+                                                      lineWidth: 10, trail: [],
+                                                      frontLeg: insight.frontLeg)
+                            }
                         }
-                        .frame(width: proxy.size.width, height: proxy.size.height)
                     }
-                }
+                    .aspectRatio(insight?.aspect ?? 0.8, contentMode: .fit)
             }
             .frame(width: 1080, height: 1240)
             .clipped()
@@ -94,7 +88,10 @@ private struct StoryCardView: View {
 
                 HStack(spacing: 16) {
                     if let rank {
-                        Text("#\(rank) in London")
+                        // Rank among what this app has actually measured and
+                        // what it ships with. Saying so is the difference
+                        // between a boast and a number.
+                        Text(field > 0 ? "#\(rank) of \(field)" : "#\(rank) on BowlIQ")
                             .font(.system(size: ExportSize.body, weight: .bold))
                             .foregroundStyle(Color.backdrop)
                             .padding(.horizontal, 24)

@@ -253,8 +253,12 @@ struct DiscoverView: View {
     /// Verification hook: render the share card and write it out.
     private func renderStoryIfAsked() async {
         guard ProcessInfo.processInfo.arguments.contains("-story"),
-              let item = model.feedItems().first,
-              let image = await StoryCard.render(item: item, rank: model.rank(of: item))
+              // The measured one, so what this writes out is a card about a
+              // delivery the app actually read rather than a demo entry.
+              let item = Clubs.measured.first.flatMap({ $0.item() })
+                  ?? model.feedItems().first,
+              let image = await StoryCard.render(item: item, rank: model.rank(of: item),
+                                                 field: model.knownSpeeds.count)
         else { return }
         let renderer = ImageRenderer(content: image)
         renderer.scale = 1

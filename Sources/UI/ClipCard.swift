@@ -240,7 +240,8 @@ struct ClipCard: View {
     private func makeShareImage() async {
         preparingShare = true
         defer { preparingShare = false }
-        shareImage = await StoryCard.render(item: item, rank: model.rank(of: item))
+        shareImage = await StoryCard.render(item: item, rank: model.rank(of: item),
+                                            field: model.knownSpeeds.count)
     }
 }
 
