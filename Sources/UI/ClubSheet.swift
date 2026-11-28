@@ -228,6 +228,11 @@ struct LoopingPlayer: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerHostView {
         let view = PlayerHostView()
         view.playerLayer.videoGravity = .resizeAspectFill
+        // Clear, not black. Whatever is behind this — a poster frame of the
+        // same clip — should show until there is a real video frame to put
+        // over it.
+        view.backgroundColor = .clear
+        view.playerLayer.backgroundColor = UIColor.clear.cgColor
         return view
     }
 

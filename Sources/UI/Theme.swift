@@ -25,11 +25,17 @@ extension Color {
 
     /// The page. Named `backdrop` rather than `background` because SwiftUI
     /// already has a `background` shape style and the two shadow each other.
-    static let backdrop = Color(hex: 0x07140E)
-    /// Cards and sheets.
-    static let surface = Color(hex: 0x0F2219)
+    ///
+    /// Black. On an OLED phone the page switches off rather than glows, and
+    /// everything the app actually wants you to look at — a clip, a gold
+    /// number, a green card — is the only thing emitting light. The green is
+    /// still here; it has moved into the cards, where it reads as a surface
+    /// rather than as a wash over the whole screen.
+    static let backdrop = Color(hex: 0x000000)
+    /// Cards and sheets. The green lives here now.
+    static let surface = Color(hex: 0x0C1811)
     /// Controls and anything sitting on a card.
-    static let elevated = Color(hex: 0x173027)
+    static let elevated = Color(hex: 0x15261D)
 
     /// Cricket whites, which are not white.
     static let textPrimary = Color(hex: 0xF4EFE3)
@@ -178,6 +184,16 @@ struct PitchBackground: View {
         ZStack {
             Color.backdrop
 
+            // The floodlight, washing down from the top. All that is left of
+            // the green on the page itself — enough that black does not read
+            // as a dead screen, faint enough that the cards are the subject.
+            RadialGradient(
+                colors: [Color.floodlight.opacity(0.22),
+                         Color.floodlight.opacity(0.05), .clear],
+                center: .init(x: 0.5, y: -0.12),
+                startRadius: 10, endRadius: 620)
+            .blur(radius: 40)
+
             // Mown outfield: vertical bands, barely there.
             GeometryReader { proxy in
                 let band: CGFloat = 60
@@ -187,20 +203,12 @@ struct PitchBackground: View {
                         Rectangle()
                             .fill(index.isMultiple(of: 2)
                                   ? Color.clear
-                                  : Color.textPrimary.opacity(0.02))
+                                  : Color.floodlight.opacity(0.05))
                             .frame(width: band)
                     }
                 }
+                .blendMode(.screen)
             }
-
-            // The floodlight, washing down from the top.
-            LinearGradient(
-                colors: [Color.floodlight.opacity(0.20),
-                         Color.floodlight.opacity(0.05), .clear],
-                startPoint: .top, endPoint: .bottom)
-            .frame(height: 560)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .blur(radius: 30)
 
             FilmGrain()
         }
@@ -421,5 +429,116 @@ struct Chip: View {
         .padding(.horizontal, Space.md)
         .padding(.vertical, Space.sm)
         .background(Color.elevated, in: Capsule())
+    }
+}
+
+// MARK: - Motion
+
+/// Arrives. A small lift and a fade, staggered by position in a list.
+///
+/// Used where a screen fills with cards. The point is not decoration: when
+/// six things appear at once the eye has nowhere to start, and when they
+/// arrive in order it reads them in that order. The stagger is capped so a
+/// long feed does not keep the last card waiting.
+struct ArrivesIn: ViewModifier {
+    let index: Int
+    var distance: CGFloat = 14
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : distance)
+            .task {
+                guard !shown else { return }
+                let delay = min(Double(index), 6) * 0.055
+                try? await Task.sleep(for: .seconds(delay))
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+extension View {
+    func arrives(_ index: Int, distance: CGFloat = 14) -> some View {
+        modifier(ArrivesIn(index: index, distance: distance))
+    }
+}
+
+/// A number that counts up to itself the first time it is seen.
+///
+/// Only for the headline speed. A figure that climbs reads as something that
+/// was measured; one that is simply there reads as something that was typed.
+struct CountingNumber: View {
+    let value: Int
+    var size: CGFloat = TypeSize.hero
+    var tint: Color = .gold
+
+    @State private var shown = 0
+
+    var body: some View {
+        Text("\(shown)")
+            .font(.figure(size))
+            .foregroundStyle(tint)
+            .shadow(color: tint.opacity(0.5), radius: 16)
+            .contentTransition(.numericText())
+            .task(id: value) {
+                shown = 0
+                let steps = 18
+                for step in 1...steps {
+                    try? await Task.sleep(for: .milliseconds(22))
+                    // Ease out, so it arrives rather than stopping dead.
+                    let t = Double(step) / Double(steps)
+                    let eased = 1 - pow(1 - t, 3)
+                    withAnimation(.linear(duration: 0.02)) {
+                        shown = Int((Double(value) * eased).rounded())
+                    }
+                }
+                withAnimation { shown = value }
+            }
+    }
+}
+
+/// A slow breath of light. For the one control that is always the answer.
+struct Pulsing: ViewModifier {
+    var tint: Color = .ballRed
+    @State private var wide = false
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                Circle()
+                    .fill(tint.opacity(wide ? 0.0 : 0.35))
+                    .scaleEffect(wide ? 1.45 : 1)
+                    .blur(radius: 6)
+            }
+            .task {
+                guard !UIAccessibility.isReduceMotionEnabled else { return }
+                withAnimation(.easeOut(duration: 2.2).repeatForever(autoreverses: false)) {
+                    wide = true
+                }
+            }
+    }
+}
+
+extension View {
+    /// The bar at the bottom, and anything else that is a surface the app
+    /// floats on top of the content rather than a card inside it.
+    ///
+    /// Liquid glass where the system has it. Below that, the old material,
+    /// darkened: plain `.ultraThinMaterial` over a black page goes grey and
+    /// milky, and a grey bar under a black screen looks like a mistake.
+    @ViewBuilder
+    func barGlass() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: Rectangle())
+        } else {
+            self.background {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Color.backdrop.opacity(0.45))
+            }
+        }
     }
 }

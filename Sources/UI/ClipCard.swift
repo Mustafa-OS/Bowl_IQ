@@ -42,13 +42,16 @@ struct ClipCard: View {
 
     private var video: some View {
         ZStack {
-            Color.elevated
+            // The still sits under the player at all times, not instead of
+            // it. A player takes a moment to produce its first frame, and
+            // for that moment a card with nothing behind it is a black box
+            // where a clip should be.
+            ClipThumbnail(url: item.videoURL, seconds: item.releaseTime ?? 0.6)
+
             if showingPose, let insight {
                 pose(insight)
             } else if let player {
                 LoopingPlayer(player: player)
-            } else {
-                ClipThumbnail(url: item.videoURL, seconds: item.releaseTime ?? 0.6)
             }
         }
         .contentShape(Rectangle())
