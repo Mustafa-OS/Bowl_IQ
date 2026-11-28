@@ -80,6 +80,8 @@ struct MainShell: View {
             NetsModeView { showingNets = false }
         }
         .overlay { if showingWatch { WatchPreview() } }
+        // Parse the coastline once, before the first feed card asks for it.
+        .task { MapAtlas.shared.load() }
     }
 
     /// -watch renders the watch app's own view at watch size on the phone.
@@ -120,37 +122,45 @@ private struct WatchPreview: View {
 
 /// The bar. Built by hand because the native one cannot raise its middle
 /// item, and the raised middle item is the whole point.
+///
+/// Icons only. A label under every icon is four words of chrome on a screen
+/// whose job is to show cricket, and a map, a stack, a clock and a face do
+/// not need explaining twice. The last item is you — your initials in a ring
+/// rather than a generic silhouette, so the bar has one thing on it that
+/// belongs to this phone and nobody else's.
 struct BowlTabBar: View {
     @Binding var selection: MainTab
     var onFilm: () -> Void
 
+    @Environment(AppModel.self) private var model
+
     /// What the content above has to clear.
-    static let height: CGFloat = 56 + Space.xxl
-    private static let bar: CGFloat = 56
-    private static let filmSize: CGFloat = 62
+    static let height: CGFloat = 58 + Space.xxl
+    private static let bar: CGFloat = 58
+    private static let ball: CGFloat = 60
 
     var body: some View {
         ZStack(alignment: .top) {
             HStack(spacing: 0) {
                 item(.map)
                 item(.discover)
-                // The gap the Film button sits in.
-                Color.clear.frame(width: Self.filmSize + Space.lg)
+                // The gap the ball sits in.
+                Color.clear.frame(width: Self.ball + Space.lg)
                 item(.history)
-                item(.profile)
+                avatarItem
             }
             .frame(height: Self.bar)
             .frame(maxWidth: .infinity)
-            // Reach past the home indicator so the material runs to the very
+            // Reach past the home indicator so the glass runs to the very
             // bottom edge, with the items sitting above it.
             .padding(.bottom, Space.xxl)
-            .background(.ultraThinMaterial)
+            .barGlass()
             .overlay(alignment: .top) {
                 Rectangle().fill(Color.separator).frame(height: 1)
             }
 
             filmButton
-                .offset(y: -Self.filmSize / 2.6)
+                .offset(y: -Self.ball / 2.4)
         }
         .ignoresSafeArea(edges: .bottom)
     }
@@ -162,32 +172,76 @@ struct BowlTabBar: View {
         } label: {
             VStack(spacing: Space.xs) {
                 Image(systemName: active ? tab.filledSymbol : tab.symbol)
-                    .font(.body)
+                    .font(.system(size: 22, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(active ? Color.textPrimary
+                                            : Color.textPrimary.opacity(0.4))
                     .symbolEffect(.bounce, value: active)
-                Text(tab.title)
-                    .font(.caption2)
+                // The only thing marking the selection, now the words are
+                // gone. Gold, because gold is what this app uses to say
+                // "this one".
+                Circle()
+                    .fill(active ? Color.gold : .clear)
+                    .frame(width: 5, height: 5)
             }
-            .foregroundStyle(active ? Color.textPrimary : Color.textSecondary)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
+            .accessibilityLabel(tab.title)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: selection)
     }
 
+    /// You, as a tab.
+    private var avatarItem: some View {
+        let active = selection == .profile
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                selection = .profile
+            }
+        } label: {
+            VStack(spacing: Space.xs) {
+                ZStack {
+                    Circle().fill(Color.elevated)
+                    Circle().strokeBorder(active ? Color.gold
+                                                 : Color.textPrimary.opacity(0.25),
+                                          lineWidth: 1.5)
+                    Text(initials)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(active ? Color.textPrimary
+                                                : Color.textPrimary.opacity(0.55))
+                }
+                .frame(width: 26, height: 26)
+                Circle()
+                    .fill(active ? Color.gold : .clear)
+                    .frame(width: 5, height: 5)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .accessibilityLabel("Profile")
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private var initials: String {
+        let parts = model.displayName.split(separator: " ").prefix(2)
+        let letters = parts.compactMap { $0.first }.map(String.init)
+        return letters.isEmpty ? "?" : letters.joined().uppercased()
+    }
+
+    /// A cricket ball. Red, with a seam.
+    ///
+    /// It replaced a camera icon in a red circle. A camera says "this app
+    /// takes video"; a ball says what the video is of, and it is the one
+    /// control on the screen that is always the answer.
     private var filmButton: some View {
         Button(action: onFilm) {
-            ZStack {
-                Circle()
-                    .fill(Color.ballRed)
-                    .frame(width: Self.filmSize, height: Self.filmSize)
-                    .shadow(color: Color.ballRed.opacity(0.55), radius: 14, y: 4)
-                Image(systemName: "video.fill")
-                    .font(.title3)
-                    .foregroundStyle(Color.textPrimary)
-            }
+            CricketBall(size: Self.ball)
+                .modifier(Pulsing())
         }
         .buttonStyle(FilmPressStyle())
+        .accessibilityLabel("New delivery")
         .sensoryFeedback(.impact(weight: .medium), trigger: selection)
     }
 }

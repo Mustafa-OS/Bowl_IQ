@@ -51,19 +51,20 @@ struct DiscoverView: View {
                         .font(.caption)
                         .foregroundStyle(Color.textSecondary)
                 }
+                .screenPadding()
 
+                statBar
                 bowlers
-                fastest
                 picker
 
                 LazyVStack(spacing: Space.lg) {
-                    ForEach(items) { item in
-                        ClipCard(item: item)
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                        ActivityCard(item: item, rank: model.rank(of: item))
                             .id(item.id)
+                            .arrives(i)
                     }
                 }
             }
-            .screenPadding()
             .padding(.top, Space.sm)
             .padding(.bottom, Space.xxl)
         }
@@ -94,6 +95,69 @@ struct DiscoverView: View {
     /// No photographs to show — there is no account and nothing is uploaded —
     /// so each ring holds the bowler's initials over a frame of their own
     /// clip, and tapping one scrolls the feed to them.
+    /// The numbers across the top, the way every activity feed opens.
+    private var statBar: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.md) {
+                statCard(label: "Deliveries", value: "\(model.feedItems().count)",
+                         delta: "\(SampleClip.all.count) clips")
+                statCard(label: "Fastest", value: "\(fastestMPH)", unit: "mph",
+                         delta: fastestBowler, gold: true)
+                statCard(label: "Clubs", value: "\(Clubs.all.count)",
+                         delta: "\(clubsWithClips) posting")
+            }
+            .screenPadding()
+            .padding(.bottom, Space.xs)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var fastestMPH: Int { model.feedItems().map(\.speedMPH).max() ?? 0 }
+
+    private var fastestBowler: String {
+        model.feedItems().max { $0.speedMPH < $1.speedMPH }?.bowler ?? ""
+    }
+
+    private var clubsWithClips: Int {
+        Set(Clubs.posts.map(\.clubID)).count
+    }
+
+    private func statCard(label: String, value: String, unit: String = "",
+                          delta: String, gold: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
+            HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
+                Text(value)
+                    .font(.figure(TypeSize.title))
+                    .foregroundStyle(gold ? Color.gold : Color.textPrimary)
+                    .shadow(color: gold ? Color.gold.opacity(0.45) : .clear, radius: 12)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(gold ? Color.gold.opacity(0.8)
+                                              : Color.textSecondary)
+                }
+            }
+            Text(delta)
+                .font(.caption2)
+                .foregroundStyle(Color.textSecondary)
+                .lineLimit(1)
+                .padding(.horizontal, Space.sm)
+                .padding(.vertical, 3)
+                .background(Color.elevated, in: Capsule())
+        }
+        .frame(width: 150, alignment: .leading)
+        .padding(Space.lg)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: Radius.card,
+                                                        style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(edgeLight, lineWidth: 1)
+        }
+    }
+
     private var bowlers: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Space.md) {
@@ -129,6 +193,7 @@ struct DiscoverView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .screenPadding()
             .padding(.bottom, Space.xs)
         }
         .scrollIndicators(.hidden)
@@ -170,6 +235,7 @@ struct DiscoverView: View {
             }
             Spacer(minLength: 0)
         }
+        .screenPadding()
     }
 
     private func refresh() async {

@@ -172,6 +172,11 @@ struct NetsModeView: View {
 
             switch session.stage {
             case .ready:
+                // The ball, turning slowly, above the only button. A screen
+                // that is otherwise a camera preview and one control has
+                // room for exactly one piece of furniture.
+                CricketBall(size: 92, rolling: true)
+                    .padding(.bottom, Space.md)
                 Button("Start the over") { session.start() }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!session.cameraReady)
