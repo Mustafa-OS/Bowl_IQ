@@ -14,8 +14,8 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 24) {
                 masthead
                 actions
-                samples
                 heightRow
+                note
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -83,33 +83,12 @@ struct HomeView: View {
         }
     }
 
-    private var samples: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(text: "Or try one of these")
-            ForEach(AppModel.samples) { sample in
-                Button {
-                    guard let url = sample.url else { return }
-                    model.analyse(url: url, name: sample.title, archiveName: sample.id)
-                } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(sample.title)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Color.bone)
-                            Text(sample.subtitle)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(Color.bone.opacity(0.5))
-                        }
-                        Spacer(minLength: 8)
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Color.pitch)
-                    }
-                    .panel(14)
-                }
-                .buttonStyle(.plain)
-            }
-        }
+    private var note: some View {
+        Text("Everything runs on this phone. Nothing is uploaded, and it works "
+             + "with no signal at all.")
+            .font(.system(size: 12))
+            .foregroundStyle(Color.bone.opacity(0.35))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var heightRow: some View {
