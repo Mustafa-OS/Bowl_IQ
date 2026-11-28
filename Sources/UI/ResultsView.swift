@@ -40,7 +40,7 @@ struct ResultsView: View {
             .screenPadding()
             .padding(.bottom, Space.xxl)
         }
-        .background(Color.backdrop.ignoresSafeArea())
+        .pitchBackground()
         .scrollIndicators(.hidden)
         .onAppear {
             frameIndex = analysis.moments.release
@@ -95,14 +95,14 @@ struct ResultsView: View {
             } label: {
                 Chip(text: "0.25×", systemImage: "tortoise",
                      tint: slowMo ? Color.backdrop : Color.textSecondary)
-                    .background(slowMo ? Color.flame : .clear, in: Capsule())
+                    .background(slowMo ? Color.gold : .clear, in: Capsule())
             }
             .buttonStyle(.plain)
             .sensoryFeedback(.selection, trigger: slowMo)
 
             Button { frameIndex = analysis.moments.release } label: {
                 Chip(text: "Release", systemImage: "smallcircle.filled.circle",
-                     tint: Color.seam)
+                     tint: Color.ballRed)
             }
             .buttonStyle(.plain)
 
@@ -115,11 +115,12 @@ struct ResultsView: View {
             HStack(alignment: .lastTextBaseline, spacing: Space.sm) {
                 Text("\(Int(shownSpeed.rounded()))")
                     .font(.figure(TypeSize.hero + 20))
-                    .foregroundStyle(Color.flame)
+                    .foregroundStyle(Color.gold)
+                    .shadow(color: Color.gold.opacity(0.5), radius: 24)
                     .contentTransition(.numericText())
                 Text("mph")
                     .font(.title)
-                    .foregroundStyle(Color.flame.opacity(0.8))
+                    .foregroundStyle(Color.gold.opacity(0.8))
                 Spacer()
             }
             Text(speed?.isAvailable == true
@@ -148,14 +149,14 @@ struct ResultsView: View {
                 let liked = model.isLiked(analysis.videoURL.lastPathComponent)
                 actionLabel(liked ? "Liked" : "Like",
                             symbol: liked ? "heart.fill" : "heart",
-                            tint: liked ? Color.seam : Color.textPrimary)
+                            tint: liked ? Color.ballRed : Color.textPrimary)
             }
             .buttonStyle(.plain)
 
             Button { export() } label: {
                 actionLabel(exporting ? "\(Int(exportProgress * 100))%" : "Share",
                             symbol: "square.and.arrow.up", tint: Color.textPrimary,
-                            fill: Color.seam)
+                            fill: Color.ballRed)
             }
             .buttonStyle(.plain)
             .disabled(exporting)

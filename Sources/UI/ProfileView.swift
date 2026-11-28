@@ -26,11 +26,30 @@ struct ProfileView: View {
                         Text("Nets Mode watches this arm to spot each delivery.")
                             .font(.caption)
                             .foregroundStyle(Color.textSecondary)
-                        Picker("Bowling arm", selection: $model.bowlingArm) {
-                            Text("Right").tag(Side.right)
-                            Text("Left").tag(Side.left)
+                        HStack(spacing: Space.sm) {
+                            ForEach([Side.right, Side.left], id: \.self) { side in
+                                let active = model.bowlingArm == side
+                                Button {
+                                    withAnimation(.spring(response: 0.3,
+                                                          dampingFraction: 0.8)) {
+                                        model.bowlingArm = side
+                                    }
+                                } label: {
+                                    Text(side.label)
+                                        .font(.condensed(TypeSize.body))
+                                        .tracking(1)
+                                        .textCase(.uppercase)
+                                        .foregroundStyle(active ? Color.backdrop
+                                                                : Color.textSecondary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, Space.md)
+                                        .background(active ? Color.textPrimary : Color.elevated,
+                                                    in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .sensoryFeedback(.selection, trigger: model.bowlingArm)
+                            }
                         }
-                        .pickerStyle(.segmented)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card()
@@ -55,7 +74,7 @@ struct ProfileView: View {
             .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.backdrop.ignoresSafeArea())
+        .pitchBackground()
         .sheet(isPresented: $showingHeight) { HeightSheet() }
         .sheet(isPresented: $showingHelp) { HelpSheet() }
     }
@@ -73,7 +92,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text("\(value)")
                 .font(.figure(TypeSize.title))
-                .foregroundStyle(flame ? Color.flame : Color.textPrimary)
+                .foregroundStyle(flame ? Color.gold : Color.textPrimary)
             Text(label)
                 .font(.caption)
                 .foregroundStyle(Color.textSecondary)
@@ -83,8 +102,9 @@ struct ProfileView: View {
     private func row(title: String, value: String, symbol: String) -> some View {
         HStack(spacing: Space.md) {
             Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(Color.seam)
+                .font(.body.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color.tan)
             Text(title)
                 .font(.body)
                 .foregroundStyle(Color.textPrimary)
@@ -139,7 +159,7 @@ struct HelpSheet: View {
                 .screenPadding()
                 .padding(.vertical, Space.xl)
             }
-            .background(Color.backdrop.ignoresSafeArea())
+            .pitchBackground()
             .navigationTitle("How it measures")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

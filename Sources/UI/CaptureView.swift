@@ -42,16 +42,16 @@ struct CaptureView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color.textPrimary)
                     .frame(width: 38, height: 38)
-                    .background(Color.backdrop.opacity(0.55), in: Circle())
+                    .floatingGlass(in: Circle())
             }
             .buttonStyle(.plain)
             Spacer()
             if let label = camera.formatLabel {
                 Text(label)
                     .font(.figure(TypeSize.caption))
-                    .foregroundStyle(Color.flame)
+                    .foregroundStyle(Color.gold)
                     .padding(.horizontal, Space.md).padding(.vertical, Space.sm)
-                    .background(Color.backdrop.opacity(0.55), in: Capsule())
+                    .floatingGlass()
             }
         }
         .padding(.top, Space.sm)
@@ -62,9 +62,9 @@ struct CaptureView: View {
              ? "Recording"
              : "Stand side-on to the bowler, whole body in frame.")
             .font(.caption)
-            .foregroundStyle(camera.recording ? Color.seam : Color.textPrimary)
+            .foregroundStyle(camera.recording ? Color.ballRed : Color.textPrimary)
             .padding(.horizontal, Space.md).padding(.vertical, Space.sm)
-            .background(Color.backdrop.opacity(0.55), in: Capsule())
+            .floatingGlass()
             .padding(.bottom, Space.lg)
     }
 
@@ -75,7 +75,7 @@ struct CaptureView: View {
             ZStack {
                 Circle().stroke(Color.textPrimary, lineWidth: 4).frame(width: 76, height: 76)
                 RoundedRectangle(cornerRadius: camera.recording ? 6 : 30, style: .continuous)
-                    .fill(Color.seam)
+                    .fill(Color.ballRed)
                     .frame(width: camera.recording ? 30 : 60,
                            height: camera.recording ? 30 : 60)
             }

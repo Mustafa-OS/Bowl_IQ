@@ -102,9 +102,9 @@ struct ReplayView: View {
                     } label: {
                         Text(value == 1.0 ? "1×" : "\(value == 0.25 ? "¼" : "½")×")
                             .font(.figure(TypeSize.caption))
-                            .foregroundStyle(active ? Color.textPrimary : Color.textSecondary)
+                            .foregroundStyle(active ? Color.backdrop : Color.textSecondary)
                             .frame(width: 40, height: 36)
-                            .background(active ? Color.seam : Color.elevated,
+                            .background(active ? Color.textPrimary : Color.elevated,
                                         in: RoundedRectangle(cornerRadius: Radius.button,
                                                              style: .continuous))
                     }
@@ -260,7 +260,7 @@ struct SkeletonOverlay: View {
                 let point = CGPoint(x: wrist.x * size.width, y: (1 - wrist.y) * size.height)
                 context.stroke(Path(ellipseIn: CGRect(x: point.x - 18, y: point.y - 18,
                                                       width: 36, height: 36)),
-                               with: .color(Color.seam), lineWidth: 3)
+                               with: .color(Color.ballRed), lineWidth: 3)
             }
         }
     }
@@ -287,8 +287,8 @@ struct Scrubber: View {
                 marker(analysis.moments.backFootContact, count: count, width: width,
                        colour: Color.textSecondary)
                 marker(analysis.moments.frontFootContact, count: count, width: width,
-                       colour: Color.flame)
-                marker(analysis.moments.release, count: count, width: width, colour: Color.seam)
+                       colour: Color.gold)
+                marker(analysis.moments.release, count: count, width: width, colour: Color.ballRed)
 
                 Circle()
                     .fill(Color.textPrimary)

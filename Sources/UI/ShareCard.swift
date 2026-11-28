@@ -92,11 +92,11 @@ private struct CardView: View {
                     // would be a speck on a phone-sized thumbnail.
                     Text(speed?.formatted ?? "—")
                         .font(.condensed(ExportSize.hero).monospacedDigit())
-                        .foregroundStyle(Color.flame)
+                        .foregroundStyle(Color.gold)
                     VStack(alignment: .leading, spacing: -6) {
                         Text(speed?.unit ?? "mph")
                             .font(.condensed(ExportSize.unit))
-                            .foregroundStyle(Color.flame.opacity(0.8))
+                            .foregroundStyle(Color.gold.opacity(0.8))
                         Text("hand speed at release")
                             .font(.system(size: ExportSize.body, weight: .medium))
                             .foregroundStyle(Color.textSecondary)
@@ -129,7 +129,7 @@ private struct CardView: View {
                 .padding(.top, 26)
 
                 HStack(spacing: 12) {
-                    Circle().fill(Color.seam).frame(width: 22, height: 22)
+                    Circle().fill(Color.ballRed).frame(width: 22, height: 22)
                     Text("BowlIQ")
                         .font(.condensed(ExportSize.wordmark))
                         .foregroundStyle(Color.textPrimary)

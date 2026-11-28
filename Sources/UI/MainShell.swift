@@ -55,7 +55,7 @@ struct MainShell: View {
 
     var body: some View {
         ZStack {
-            Color.backdrop.ignoresSafeArea()
+            PitchBackground()
 
             Group {
                 switch tab {
@@ -130,7 +130,7 @@ struct BowlTabBar: View {
                 Text(tab.title)
                     .font(.caption2)
             }
-            .foregroundStyle(active ? Color.seam : Color.textSecondary)
+            .foregroundStyle(active ? Color.textPrimary : Color.textSecondary)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
@@ -142,9 +142,9 @@ struct BowlTabBar: View {
         Button(action: onFilm) {
             ZStack {
                 Circle()
-                    .fill(Color.seam)
+                    .fill(Color.ballRed)
                     .frame(width: Self.filmSize, height: Self.filmSize)
-                    .shadow(color: Color.seam.opacity(0.55), radius: 14, y: 4)
+                    .shadow(color: Color.ballRed.opacity(0.55), radius: 14, y: 4)
                 Image(systemName: "video.fill")
                     .font(.title3)
                     .foregroundStyle(Color.textPrimary)
@@ -179,9 +179,10 @@ struct FilmOptionLabel: View {
         HStack(spacing: Space.lg) {
             Image(systemName: symbol)
                 .font(.title3)
-                .foregroundStyle(prominent ? Color.textPrimary : Color.seam)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(prominent ? Color.textPrimary : Color.tan)
                 .frame(width: 44, height: 44)
-                .background(prominent ? Color.seam : Color.elevated, in: Circle())
+                .background(prominent ? Color.ballRed : Color.elevated, in: Circle())
 
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
@@ -238,7 +239,7 @@ struct FilmSheet: View {
         .padding(.top, Space.xl)
         .padding(.bottom, Space.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.backdrop)
+        .pitchBackground()
         .presentationDetents([.height(420)])
         .presentationBackground(Color.backdrop)
         .presentationDragIndicator(.visible)

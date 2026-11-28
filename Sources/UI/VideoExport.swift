@@ -244,7 +244,7 @@ private final class Painter {
         // The hand's path over the last half second.
         let side = analysis.bowlingSide
         context.setLineWidth(5)
-        context.setStrokeColor(Ink.flame.withAlphaComponent(0.6).cgColor)
+        context.setStrokeColor(Ink.gold.withAlphaComponent(0.6).cgColor)
         context.setLineCap(.round)
         var started = false
         for i in max(0, poseFrame - Int(kin.fps * 0.5))...poseFrame {
@@ -287,7 +287,7 @@ private final class Painter {
         if poseFrame == analysis.moments.release,
            let wrist = frame.point(side.wrist(), minConfidence: 0.2) {
             let point = screen(wrist)
-            context.setStrokeColor(Ink.seam.cgColor)
+            context.setStrokeColor(Ink.ballRed.cgColor)
             context.setLineWidth(5)
             context.strokeEllipse(in: CGRect(x: point.x - 34, y: point.y - 34,
                                              width: 68, height: 68))
@@ -311,12 +311,12 @@ private final class Painter {
         var y = videoRect.maxYInFlippedSpace(height: CGFloat(height)) + 76
 
         text(speed?.formatted ?? "—", font: .condensed(ExportSize.hero),
-             colour: Ink.flame, at: CGPoint(x: left, y: y), in: context)
+             colour: Ink.gold, at: CGPoint(x: left, y: y), in: context)
 
         let numberWidth = (speed?.formatted ?? "—").size(withAttributes: [
             .font: UIFont.condensed(ExportSize.hero)]).width
         text(speed?.unit ?? "mph", font: .condensed(ExportSize.unit),
-             colour: Ink.flame,
+             colour: Ink.gold,
              at: CGPoint(x: left + numberWidth + 22, y: y + 96), in: context)
         text("hand speed at release", font: .systemFont(ofSize: ExportSize.body, weight: .medium),
              colour: Ink.textSecondary,
@@ -336,7 +336,7 @@ private final class Painter {
 
         // The loop: whoever sees this should know they can measure their own.
         y = CGFloat(height) - 170
-        context.setFillColor(Ink.seam.cgColor)
+        context.setFillColor(Ink.ballRed.cgColor)
         context.fillEllipse(in: CGRect(x: left, y: y + 12, width: 24, height: 24))
         text("BowlIQ", font: .condensed(ExportSize.wordmark),
              colour: Ink.textPrimary, at: CGPoint(x: left + 40, y: y), in: context)

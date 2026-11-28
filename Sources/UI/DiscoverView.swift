@@ -57,7 +57,7 @@ struct DiscoverView: View {
             .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.backdrop.ignoresSafeArea())
+        .pitchBackground()
         // Placeholders rather than a spinner: the shape of what is coming is
         // more use than a circle going round.
         .redacted(reason: loading ? .placeholder : [])
@@ -100,7 +100,7 @@ struct DiscoverView: View {
                         .foregroundStyle(active ? Color.backdrop : Color.textSecondary)
                         .padding(.horizontal, Space.lg)
                         .padding(.vertical, Space.sm)
-                        .background(active ? Color.seam : Color.elevated, in: Capsule())
+                        .background(active ? Color.textPrimary : Color.elevated, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .sensoryFeedback(.selection, trigger: sort)
@@ -163,7 +163,7 @@ struct PodiumCard: View {
                 .foregroundStyle(Color.backdrop)
                 .padding(.horizontal, Space.md)
                 .padding(.vertical, Space.xs)
-                .background(Color.flame, in: Capsule())
+                .background(Color.gold, in: Capsule())
                 .padding(Space.md)
         }
         .overlay {

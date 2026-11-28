@@ -33,7 +33,7 @@ struct Pose3DView: View {
                 draw(in: &context, size: size)
             }
             .frame(height: 260)
-            .background(Color.backdrop,
+            .background(Color.surface,
                         in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -163,7 +163,7 @@ enum Pose3DFigure {
             path.move(to: p); path.addLine(to: q)
             context.stroke(path,
                            with: .color(isBowlingArm
-                                        ? Color.flame.opacity(0.6 + near * 0.4)
+                                        ? Color.gold.opacity(0.6 + near * 0.4)
                                         : Color.textPrimary.opacity(0.45 + near * 0.5)),
                            style: StrokeStyle(lineWidth: isBowlingArm ? 3.5 : 2.5, lineCap: .round))
         }
@@ -174,8 +174,8 @@ enum Pose3DFigure {
             context.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r,
                                                 width: r * 2, height: r * 2)),
                          with: .color(joint == bowlingSide.wrist()
-                                      ? Color.seam
-                                      : Color.flame.opacity(0.5 + near * 0.5)))
+                                      ? Color.ballRed
+                                      : Color.gold.opacity(0.5 + near * 0.5)))
         }
 
         // The head, which has no bone of its own.

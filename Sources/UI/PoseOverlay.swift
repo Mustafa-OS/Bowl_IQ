@@ -38,14 +38,14 @@ enum PoseTelestration {
     static func colour(_ a: Joint, _ b: Joint, arm: Side, frontLeg: Side) -> Color {
         let bowling: Set<Joint> = [arm.shoulder(), arm.elbow(), arm.wrist()]
         let front: Set<Joint> = [frontLeg.hip(), frontLeg.knee(), frontLeg.ankle()]
-        if bowling.contains(a) && bowling.contains(b) { return .flame }
-        if front.contains(a) && front.contains(b) { return .seam }
+        if bowling.contains(a) && bowling.contains(b) { return .gold }
+        if front.contains(a) && front.contains(b) { return .ballRed }
         return .textPrimary
     }
 
     static func jointColour(_ joint: Joint, arm: Side, frontLeg: Side) -> Color {
-        if [arm.shoulder(), arm.elbow(), arm.wrist()].contains(joint) { return .flame }
-        if [frontLeg.hip(), frontLeg.knee(), frontLeg.ankle()].contains(joint) { return .seam }
+        if [arm.shoulder(), arm.elbow(), arm.wrist()].contains(joint) { return .gold }
+        if [frontLeg.hip(), frontLeg.knee(), frontLeg.ankle()].contains(joint) { return .ballRed }
         return .textPrimary
     }
 
@@ -72,7 +72,7 @@ enum PoseTelestration {
                 var path = Path()
                 path.move(to: screen(trail[i - 1]))
                 path.addLine(to: screen(trail[i]))
-                context.stroke(path, with: .color(Color.flame.opacity(0.1 + age * 0.6)),
+                context.stroke(path, with: .color(Color.gold.opacity(0.1 + age * 0.6)),
                                style: StrokeStyle(lineWidth: lineWidth * (0.3 + age * 0.7),
                                                   lineCap: .round))
             }

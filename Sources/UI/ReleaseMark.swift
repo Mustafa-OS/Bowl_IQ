@@ -46,20 +46,20 @@ struct HeightSheet: View {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text("\(Int(model.statureCM))")
                         .font(.hero)
-                        .foregroundStyle(Color.flame)
+                        .foregroundStyle(Color.gold)
                     Text("cm")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color.textSecondary)
                 }
                 Slider(value: $model.statureCM, in: 140...215, step: 1)
-                    .tint(Color.seam)
+                    .tint(Color.textPrimary)
 
                 Spacer()
                 Button("Done") { dismiss() }
                     .buttonStyle(PrimaryButtonStyle())
             }
             .padding(Space.xl)
-            .background(Color.backdrop.ignoresSafeArea())
+            .pitchBackground()
             .navigationTitle("Your height")
             .navigationBarTitleDisplayMode(.inline)
         }

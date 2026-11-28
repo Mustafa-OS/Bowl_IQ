@@ -80,10 +80,10 @@ private struct StoryCardView: View {
                 HStack(alignment: .lastTextBaseline, spacing: 18) {
                     Text("\(item.speedMPH)")
                         .font(.condensed(ExportSize.hero).monospacedDigit())
-                        .foregroundStyle(Color.flame)
+                        .foregroundStyle(Color.gold)
                     Text("mph")
                         .font(.condensed(ExportSize.unit))
-                        .foregroundStyle(Color.flame.opacity(0.85))
+                        .foregroundStyle(Color.gold.opacity(0.85))
                     Spacer(minLength: 0)
                 }
 
@@ -99,7 +99,7 @@ private struct StoryCardView: View {
                             .foregroundStyle(Color.backdrop)
                             .padding(.horizontal, 24)
                             .padding(.vertical, 12)
-                            .background(Color.flame, in: Capsule())
+                            .background(Color.gold, in: Capsule())
                     }
                     Text(item.club)
                         .font(.system(size: ExportSize.body, weight: .medium))
@@ -109,7 +109,7 @@ private struct StoryCardView: View {
                 .padding(.top, 28)
 
                 HStack(spacing: 14) {
-                    Circle().fill(Color.seam).frame(width: 26, height: 26)
+                    Circle().fill(Color.ballRed).frame(width: 26, height: 26)
                     Text("BowlIQ")
                         .font(.condensed(ExportSize.wordmark))
                         .foregroundStyle(Color.textPrimary)

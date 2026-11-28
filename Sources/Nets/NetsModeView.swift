@@ -12,7 +12,7 @@ struct NetsModeView: View {
 
     var body: some View {
         ZStack {
-            Color.backdrop.ignoresSafeArea()
+            PitchBackground()
 
             if let session {
                 switch session.stage {
@@ -97,7 +97,7 @@ struct NetsModeView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color.textPrimary)
                     .frame(width: 40, height: 40)
-                    .background(Color.backdrop.opacity(0.55), in: Circle())
+                    .floatingGlass(in: Circle())
             }
             .buttonStyle(.plain)
 
@@ -105,14 +105,14 @@ struct NetsModeView: View {
 
             if session.justDetected {
                 HStack(spacing: Space.sm) {
-                    Circle().fill(Color.seam).frame(width: 10, height: 10)
+                    Circle().fill(Color.ballRed).frame(width: 10, height: 10)
                     Text("Ball")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.vertical, Space.sm)
-                .background(Color.backdrop.opacity(0.55), in: Capsule())
+                .floatingGlass()
                 .transition(.scale.combined(with: .opacity))
             }
 
@@ -121,7 +121,7 @@ struct NetsModeView: View {
                     .font(.body)
                     .foregroundStyle(Color.textSecondary)
                     .frame(width: 40, height: 40)
-                    .background(Color.backdrop.opacity(0.55), in: Circle())
+                    .floatingGlass(in: Circle())
             }
             .buttonStyle(.plain)
         }
@@ -133,11 +133,12 @@ struct NetsModeView: View {
             if let mph = session.lastSpeedMPH {
                 Text("\(mph)")
                     .font(.figure(132))
-                    .foregroundStyle(Color.flame)
+                    .foregroundStyle(Color.gold)
+                    .shadow(color: Color.gold.opacity(0.5), radius: 30)
                     .contentTransition(.numericText())
                 Text("mph")
                     .font(.title)
-                    .foregroundStyle(Color.flame.opacity(0.8))
+                    .foregroundStyle(Color.gold.opacity(0.8))
             } else if session.stage == .running {
                 Text("Bowling")
                     .font(.title)
@@ -160,7 +161,7 @@ struct NetsModeView: View {
             if let problem = session.problem {
                 Text(problem)
                     .font(.caption)
-                    .foregroundStyle(Color.flame)
+                    .foregroundStyle(Color.gold)
                     .multilineTextAlignment(.center)
             }
 
@@ -183,7 +184,7 @@ struct NetsModeView: View {
 
     private var working: some View {
         VStack(spacing: Space.lg) {
-            ProgressView().tint(Color.seam)
+            ProgressView().tint(Color.textPrimary)
             Text("Measuring the over")
                 .font(.title)
                 .foregroundStyle(Color.textPrimary)
@@ -235,7 +236,7 @@ struct NetsSummaryView: View {
                                         .foregroundStyle(Color.backdrop)
                                         .padding(.horizontal, Space.sm)
                                         .padding(.vertical, 2)
-                                        .background(Color.flame, in: Capsule())
+                                        .background(Color.gold, in: Capsule())
                                 }
                             }
                             ClipCard(item: ClipItem(
@@ -257,7 +258,7 @@ struct NetsSummaryView: View {
             .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.backdrop.ignoresSafeArea())
+        .pitchBackground()
     }
 }
 
@@ -284,7 +285,7 @@ struct NetsBallRow: View {
                             .foregroundStyle(Color.backdrop)
                             .padding(.horizontal, Space.sm)
                             .padding(.vertical, 2)
-                            .background(Color.flame, in: Capsule())
+                            .background(Color.gold, in: Capsule())
                     }
                 }
                 if let problem = ball.problem {
@@ -327,7 +328,7 @@ struct NetsDebugSheet: View {
                     HStack(spacing: Space.md) {
                         Image(systemName: "play.circle.fill")
                             .font(.title3)
-                            .foregroundStyle(Color.seam)
+                            .foregroundStyle(Color.ballRed)
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(sample.title)
                                 .font(.body.weight(.semibold))
@@ -346,7 +347,7 @@ struct NetsDebugSheet: View {
         }
         .screenPadding()
         .padding(.vertical, Space.xl)
-        .background(Color.backdrop)
+        .pitchBackground()
         .presentationDetents([.height(460)])
         .presentationBackground(Color.backdrop)
     }

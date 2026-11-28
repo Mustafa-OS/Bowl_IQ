@@ -91,11 +91,14 @@ struct SpeedPin: View {
             .foregroundStyle(Color.backdrop)
             .padding(.horizontal, Space.sm)
             .padding(.vertical, Space.xs)
-            .background(isTop ? Color.flame : Color.seam, in: Capsule())
-            .overlay { Capsule().stroke(Color.backdrop.opacity(0.5), lineWidth: 1) }
+            .background(Color.gold, in: Capsule())
+            .overlay {
+                Capsule().stroke(isTop ? Color.textPrimary : Color.backdrop.opacity(0.4),
+                                 lineWidth: isTop ? 2 : 1)
+            }
 
             Triangle()
-                .fill(isTop ? Color.flame : Color.seam)
+                .fill(Color.gold)
                 .frame(width: 10, height: 6)
         }
         .shadow(color: .black.opacity(0.5), radius: 4, y: 2)
@@ -128,7 +131,7 @@ struct LeaderboardSheet: View {
                             HStack(spacing: Space.md) {
                                 Text("#\(index + 1)")
                                     .font(.figure(TypeSize.body))
-                                    .foregroundStyle(index == 0 ? Color.flame
+                                    .foregroundStyle(index == 0 ? Color.gold
                                                                 : Color.textSecondary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(pin.best.bowler)
@@ -158,7 +161,7 @@ struct LeaderboardSheet: View {
         }
         .padding(.vertical, Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.ultraThinMaterial)
+        .floatingGlass(in: Rectangle())
     }
 }
 
@@ -186,7 +189,7 @@ struct ClubPinSheet: View {
             .padding(.vertical, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.backdrop)
+        .pitchBackground()
         .presentationDetents([.large])
         .presentationBackground(Color.backdrop)
         .presentationDragIndicator(.visible)

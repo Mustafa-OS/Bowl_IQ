@@ -32,7 +32,7 @@ struct HistoryView: View {
             .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.backdrop.ignoresSafeArea())
+        .pitchBackground()
     }
 
     private var empty: some View {
