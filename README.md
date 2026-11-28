@@ -36,8 +36,6 @@ A number on its own is a brag. A number with a club under it and a question afte
 is a challenge to everyone else at that club. Nobody downloads an analysis tool;
 plenty of people download the thing that made the clip their mate posted.
 
-<p align="left"><img src="docs/share-clip.png" width="260"></p>
-
 ## Nets Mode
 
 Prop the phone at the net and bowl an over. It records one continuous take, spots each
