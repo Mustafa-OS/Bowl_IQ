@@ -183,6 +183,11 @@ final class AppModel {
 
     /// Where a clip places among them. Honest about its scope — this is the
     /// set the app has, not a national ladder.
+    /// What a clip's heart shows: what it came with, plus this phone.
+    func likeCount(for item: ClipItem) -> Int {
+        item.seedLikes + (isLiked(item.id) ? 1 : 0)
+    }
+
     func rank(of item: ClipItem) -> Int {
         Leaderboard.rank(of: item.speedMPH,
                          among: knownSpeeds.filter { $0 != item.speedMPH } + [item.speedMPH])
