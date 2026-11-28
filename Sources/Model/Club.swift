@@ -125,6 +125,25 @@ nonisolated enum Clubs {
         .init(id: "p-lancs", clubID: "lancashire", clipID: "parry", clipExtension: "mp4",
               bowler: "Lancashire left-arm spin", note: "County T20, from the boundary",
               speedMPH: 16),
+
+        // Demo entries, so the feed is never one card deep. They reuse the
+        // three bundled clips with different clubs and bowlers attached —
+        // real footage, invented attribution, and nothing here is a
+        // measurement of the person named.
+        .init(id: "p-spencer", clubID: "spencer", clipID: "nets", clipExtension: "mov",
+              bowler: "J. Whitfield", note: "Thursday nets", speedMPH: 58),
+        .init(id: "p-honoroak", clubID: "honoroak", clipID: "hatfield",
+              clipExtension: "mp4", bowler: "A. Deshmukh", note: "2nd XI, league game",
+              speedMPH: 44),
+        .init(id: "p-northmiddx", clubID: "northmiddx", clipID: "nets",
+              clipExtension: "mov", bowler: "T. Okafor", note: "Indoor session",
+              speedMPH: 67),
+        .init(id: "p-ealing", clubID: "ealing", clipID: "hatfield", clipExtension: "mp4",
+              bowler: "R. Patel", note: "Sunday friendly", speedMPH: 39),
+        .init(id: "p-richmond", clubID: "richmond", clipID: "nets", clipExtension: "mov",
+              bowler: "S. Llewellyn", note: "Pre-season nets", speedMPH: 52),
+        .init(id: "p-finchley", clubID: "finchley", clipID: "parry", clipExtension: "mp4",
+              bowler: "M. Harwood", note: "Leg spin, from square", speedMPH: 29),
     ]
 
     static func club(_ id: String) -> Club? { all.first { $0.id == id } }

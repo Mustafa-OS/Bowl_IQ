@@ -60,7 +60,7 @@ struct MainShell: View {
             Group {
                 switch tab {
                 case .discover: DiscoverView()
-                case .map:      ClubMapView()
+                case .map:      BowlerMapView()
                 case .history:  HistoryView()
                 case .profile:  ProfileView()
                 }
