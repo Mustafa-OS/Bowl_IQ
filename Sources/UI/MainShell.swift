@@ -60,7 +60,7 @@ struct MainShell: View {
             Group {
                 switch tab {
                 case .discover: DiscoverView()
-                case .map:      BowlerMapView()
+                case .map:      ClubMapView()
                 case .history:  HistoryView()
                 case .profile:  ProfileView()
                 }
@@ -78,6 +78,42 @@ struct MainShell: View {
         .fullScreenCover(isPresented: $showingNets) {
             NetsModeView { showingNets = false }
         }
+        .overlay { if showingWatch { WatchPreview() } }
+    }
+
+    /// -watch renders the watch app's own view at watch size on the phone.
+    /// A watch simulator runtime is a separate multi-gigabyte download, and
+    /// the layout should not go unchecked for want of it. The view here is
+    /// the file the watch target compiles, not a copy of it.
+    private var showingWatch: Bool {
+        ProcessInfo.processInfo.arguments.contains("-watch")
+    }
+}
+
+/// The watch app's screen, framed, for checking it from the phone.
+private struct WatchPreview: View {
+    /// Apple Watch Series 10, 46mm, in points.
+    private static let screen = CGSize(width: 208, height: 248)
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.9).ignoresSafeArea()
+
+            VStack(spacing: Space.xl) {
+                frame(.init(balls: 4, lastMPH: 63, fastestMPH: 71, finished: false))
+                frame(.init(balls: 6, lastMPH: 71, fastestMPH: 71, finished: true))
+            }
+        }
+    }
+
+    private func frame(_ state: NetsSnapshot) -> some View {
+        WatchSessionView(state: state)
+            .frame(width: Self.screen.width, height: Self.screen.height)
+            .clipShape(RoundedRectangle(cornerRadius: 48, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 48, style: .continuous)
+                    .strokeBorder(Theme.cream.opacity(0.14), lineWidth: 1)
+            }
     }
 }
 

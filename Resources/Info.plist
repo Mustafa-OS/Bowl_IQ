@@ -26,6 +26,8 @@
 	<string>Saving a delivery puts the clip in your camera roll.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>BowlIQ reads the delivery you pick so it can measure your action. Clips are analysed on your phone and never uploaded.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
