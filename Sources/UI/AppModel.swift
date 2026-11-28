@@ -22,6 +22,17 @@ final class AppModel {
         didSet { UserDefaults.standard.set(statureCM, forKey: "statureCM") }
     }
 
+    /// Which arm bowls. Nets Mode watches it to spot each delivery, so this
+    /// is a setting rather than something guessed per clip.
+    var bowlingArm: Side = .right {
+        didSet { UserDefaults.standard.set(bowlingArm.rawValue, forKey: "bowlingArm") }
+    }
+
+    /// Every delivery the app has measured on this phone.
+    private(set) var history: [HistoryEntry] = HistoryStore.load()
+
+    var fastestMPH: Int? { history.map(\.speedMPH).max() }
+
     private let extractor = PoseExtractor()
 
     /// The figure on the home screen: a real release, read off the lead
@@ -38,6 +49,10 @@ final class AppModel {
     init() {
         let saved = UserDefaults.standard.double(forKey: "statureCM")
         if saved > 100 { statureCM = saved }
+        if let arm = UserDefaults.standard.string(forKey: "bowlingArm"),
+           let side = Side(rawValue: arm) {
+            bowlingArm = side
+        }
 
         // Demo and screenshot deep-link: -sample <id> analyses a bundled clip
         // on launch so a run can land straight on the results.
@@ -97,6 +112,7 @@ final class AppModel {
                 }
                 analysis = result
                 stage = .results
+                record(result)
 
                 // The three-dimensional read of the release frame comes after,
                 // because only now do we know which frame that is. It is one
@@ -148,6 +164,23 @@ final class AppModel {
         }
         let made = await VideoExport.render(analysis: result, credit: credit) { _ in }
         completion(made)
+    }
+
+    /// Keep what was measured, and keep the clip it was measured from —
+    /// a history of numbers with no video to look at is a spreadsheet.
+    func record(_ analysis: Analysis, club: String? = nil) {
+        guard let mph = analysis.releaseSpeedMPH else { return }
+        guard let stored = HistoryStore.keep(analysis.videoURL) else { return }
+        let entry = HistoryEntry(id: UUID().uuidString, file: stored,
+                                 speedMPH: Int(mph.rounded()),
+                                 date: .now, title: analysis.clipName, club: club)
+        history.insert(entry, at: 0)
+        HistoryStore.save(history)
+    }
+
+    func deleteHistory(_ entry: HistoryEntry) {
+        history.removeAll { $0.id == entry.id }
+        HistoryStore.save(history)
     }
 
     func reset() {

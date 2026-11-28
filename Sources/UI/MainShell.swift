@@ -1,0 +1,277 @@
+import PhotosUI
+import SwiftUI
+
+/// Where you are in the app.
+///
+/// Film is not in here. It is not a place you go — it is the thing you do,
+/// which is why it is a button sitting on top of the bar rather than a fifth
+/// equal tab.
+enum MainTab: Hashable, CaseIterable {
+    case discover, map, history, profile
+
+    var title: String {
+        switch self {
+        case .discover: "Discover"
+        case .map:      "Map"
+        case .history:  "History"
+        case .profile:  "Profile"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .discover: "square.stack"
+        case .map:      "map"
+        case .history:  "clock.arrow.circlepath"
+        case .profile:  "person"
+        }
+    }
+
+    /// SF Symbols mostly offer a filled twin; the few that don't are the same
+    /// name, which is harmless.
+    var filledSymbol: String {
+        switch self {
+        case .discover: "square.stack.fill"
+        case .map:      "map.fill"
+        case .history:  "clock.arrow.circlepath"
+        case .profile:  "person.fill"
+        }
+    }
+}
+
+struct MainShell: View {
+    @Environment(AppModel.self) private var model
+    @State private var tab: MainTab = MainShell.startingTab
+    @State private var showingFilm = ProcessInfo.processInfo.arguments.contains("-film")
+
+    /// Demo and screenshot deep link: -tab discover|map|history|profile.
+    static var startingTab: MainTab {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .discover }
+        return MainTab.allCases.first { $0.title.lowercased() == args[i + 1].lowercased() }
+            ?? .discover
+    }
+
+    var body: some View {
+        ZStack {
+            Color.backdrop.ignoresSafeArea()
+
+            Group {
+                switch tab {
+                case .discover: DiscoverView()
+                case .map:      ClubMapView()
+                case .history:  HistoryView()
+                case .profile:  ProfileView()
+                }
+            }
+            .safeAreaPadding(.bottom, BowlTabBar.height)
+        }
+        // The bar is an overlay rather than a `safeAreaInset`: an inset view
+        // is not allowed to ignore the safe area, so its material stopped
+        // short of the home indicator and the feed showed through the gap.
+        .overlay(alignment: .bottom) {
+            BowlTabBar(selection: $tab) { showingFilm = true }
+        }
+        .sheet(isPresented: $showingFilm) { FilmSheet() }
+    }
+}
+
+/// The bar. Built by hand because the native one cannot raise its middle
+/// item, and the raised middle item is the whole point.
+struct BowlTabBar: View {
+    @Binding var selection: MainTab
+    var onFilm: () -> Void
+
+    /// What the content above has to clear.
+    static let height: CGFloat = 56 + Space.xxl
+    private static let bar: CGFloat = 56
+    private static let filmSize: CGFloat = 62
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            HStack(spacing: 0) {
+                item(.discover)
+                item(.map)
+                // The gap the Film button sits in.
+                Color.clear.frame(width: Self.filmSize + Space.lg)
+                item(.history)
+                item(.profile)
+            }
+            .frame(height: Self.bar)
+            .frame(maxWidth: .infinity)
+            // Reach past the home indicator so the material runs to the very
+            // bottom edge, with the items sitting above it.
+            .padding(.bottom, Space.xxl)
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color.separator).frame(height: 1)
+            }
+
+            filmButton
+                .offset(y: -Self.filmSize / 2.6)
+        }
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private func item(_ tab: MainTab) -> some View {
+        let active = selection == tab
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { selection = tab }
+        } label: {
+            VStack(spacing: Space.xs) {
+                Image(systemName: active ? tab.filledSymbol : tab.symbol)
+                    .font(.body)
+                    .symbolEffect(.bounce, value: active)
+                Text(tab.title)
+                    .font(.caption2)
+            }
+            .foregroundStyle(active ? Color.seam : Color.textSecondary)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private var filmButton: some View {
+        Button(action: onFilm) {
+            ZStack {
+                Circle()
+                    .fill(Color.seam)
+                    .frame(width: Self.filmSize, height: Self.filmSize)
+                    .shadow(color: Color.seam.opacity(0.55), radius: 14, y: 4)
+                Image(systemName: "video.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.textPrimary)
+            }
+        }
+        .buttonStyle(FilmPressStyle())
+        .sensoryFeedback(.impact(weight: .medium), trigger: selection)
+    }
+}
+
+private struct FilmPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6),
+                       value: configuration.isPressed)
+    }
+}
+
+// MARK: - What the Film button opens
+
+/// One row of the Film sheet. A view rather than a method on the sheet,
+/// because `PhotosPicker` builds its label outside the sheet's isolation and
+/// a method's result cannot cross that boundary.
+struct FilmOptionLabel: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    var prominent = false
+
+    var body: some View {
+        HStack(spacing: Space.lg) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(prominent ? Color.textPrimary : Color.seam)
+                .frame(width: 44, height: 44)
+                .background(prominent ? Color.seam : Color.elevated, in: Circle())
+
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .card()
+    }
+}
+
+/// Three ways to get a delivery in. Nets Mode first, because it is the one
+/// that does not need anyone to hold the phone.
+struct FilmSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showingNets = false
+    @State private var showingCamera = false
+    @State private var importing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Text("New delivery")
+                .font(.title)
+                .foregroundStyle(Color.textPrimary)
+                .padding(.bottom, Space.xs)
+
+            option(title: "Nets Mode", detail: "Prop the phone up and bowl an over. Hands free.",
+                   symbol: "sportscourt.fill", prominent: true) {
+                showingNets = true
+            }
+
+            option(title: "Record", detail: "Film one delivery yourself.",
+                   symbol: "video.fill") {
+                showingCamera = true
+            }
+
+            PhotosPicker(selection: $photoItem, matching: .videos, photoLibrary: .shared()) {
+                FilmOptionLabel(title: importing ? "Loading clip" : "Upload",
+                                detail: "Pick a clip from your camera roll.",
+                                symbol: "square.and.arrow.down")
+            }
+            .disabled(importing)
+
+            Spacer(minLength: 0)
+        }
+        .screenPadding()
+        .padding(.top, Space.xl)
+        .padding(.bottom, Space.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.backdrop)
+        .presentationDetents([.height(420)])
+        .presentationBackground(Color.backdrop)
+        .presentationDragIndicator(.visible)
+        .fullScreenCover(isPresented: $showingNets) {
+            NetsModeView { dismiss() }
+        }
+        .fullScreenCover(isPresented: $showingCamera) {
+            CaptureView { url in
+                showingCamera = false
+                dismiss()
+                model.analyse(url: url, name: "Your delivery")
+            } onCancel: {
+                showingCamera = false
+            }
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            importing = true
+            Task { await load(item) }
+        }
+    }
+
+    private func option(title: String, detail: String, symbol: String,
+                        prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            FilmOptionLabel(title: title, detail: detail, symbol: symbol,
+                            prominent: prominent)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func load(_ item: PhotosPickerItem) async {
+        defer { importing = false; photoItem = nil }
+        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("import-\(UUID().uuidString).mov")
+        guard (try? data.write(to: url)) != nil else { return }
+        dismiss()
+        model.analyse(url: url, name: "Your clip")
+    }
+}

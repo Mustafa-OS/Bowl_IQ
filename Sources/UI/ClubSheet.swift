@@ -294,11 +294,18 @@ struct PostStrip: View {
 /// One frame out of a clip, for the strip. Cheap enough to do on the fly.
 enum Thumbnails {
     static func first(of url: URL) async -> Image? {
+        await frame(of: url, at: 0.4)
+    }
+
+    static func frame(of url: URL, at seconds: Double,
+                      maxSize: CGFloat = 600) async -> Image? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 220, height: 220)
+        generator.maximumSize = CGSize(width: maxSize, height: maxSize)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
         guard let cg = try? await generator.image(
-            at: CMTime(seconds: 0.4, preferredTimescale: 600)).image else { return nil }
+            at: CMTime(seconds: seconds, preferredTimescale: 600)).image else { return nil }
         return Image(uiImage: UIImage(cgImage: cg))
     }
 }
