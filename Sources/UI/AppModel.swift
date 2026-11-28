@@ -45,11 +45,14 @@ final class AppModel {
     struct Sample: Identifiable, Hashable {
         let id: String
         let title: String
+        var ext: String = "mp4"
         let subtitle: String
-        var url: URL? { Bundle.main.url(forResource: id, withExtension: "mp4") }
+        var url: URL? { Bundle.main.url(forResource: id, withExtension: ext) }
     }
 
     static let samples: [Sample] = [
+        .init(id: "nets", title: "In the nets", ext: "mov",
+              subtitle: "Shot portrait on a phone, 60 fps"),
         .init(id: "hatfield", title: "Seam up, side-on",
               subtitle: "Club quick, filmed from square"),
         .init(id: "parry", title: "Left-arm spin",

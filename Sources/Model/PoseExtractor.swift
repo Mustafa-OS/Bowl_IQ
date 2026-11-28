@@ -48,13 +48,31 @@ actor PoseExtractor {
         }
 
         let fps = Double(try await track.load(.nominalFrameRate))
-        let size = try await track.load(.naturalSize).applying(try await track.load(.preferredTransform))
+        let transform = try await track.load(.preferredTransform)
+        let size = try await track.load(.naturalSize).applying(transform)
         let duration = try await asset.load(.duration).seconds
+
+        // Phone video is almost always stored landscape with a rotation
+        // attached, so the raw buffer has the bowler lying on their side.
+        // Telling Vision which way is up is not a detail: an unrotated
+        // portrait clip gives a pose that is ninety degrees wrong and
+        // measurements to match.
+        let orientation = Self.orientation(for: transform)
         let expected = max(Int((duration * fps).rounded()), 1)
 
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            // Modern iPhone video is 10-bit HLG in BT.2020. Decoded as-is it
+            // comes out blown to white, so ask the decoder to tone-map down to
+            // ordinary Rec. 709 on the way out. This is the common case for
+            // user footage, not an edge case.
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ],
+        ])
         output.alwaysCopiesSampleData = false
         reader.add(output)
         reader.startReading()
@@ -73,7 +91,7 @@ actor PoseExtractor {
             guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
             let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
 
-            let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up)
+            let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation)
             do { try handler.perform([request]) }
             catch { if firstError == nil { firstError = error } }
 
@@ -125,6 +143,18 @@ actor PoseExtractor {
         return Clip(frames: frames, fps: fps > 1 ? fps : 30,
                     size: CGSize(width: abs(size.width), height: abs(size.height)),
                     duration: duration)
+    }
+
+    /// Which way up the stored frames are, from the track's own transform.
+    /// Vision then reports landmarks in the orientation a viewer sees, which
+    /// is the space every measurement downstream assumes.
+    nonisolated static func orientation(for transform: CGAffineTransform) -> CGImagePropertyOrientation {
+        switch (transform.a, transform.b, transform.c, transform.d) {
+        case (0, 1, -1, 0):   .right     // portrait, home button down
+        case (0, -1, 1, 0):   .left      // portrait upside down
+        case (-1, 0, 0, -1):  .down      // landscape, rotated 180
+        default:              .up
+        }
     }
 
     /// Pull the joints out of an observation. With a region of interest,

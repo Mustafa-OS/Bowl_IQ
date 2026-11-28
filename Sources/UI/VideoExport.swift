@@ -30,6 +30,13 @@ enum VideoExport {
         let asset = AVURLAsset(url: analysis.videoURL)
         guard let track = try? await asset.loadTracks(withMediaType: .video).first,
               let reader = try? AVAssetReader(asset: asset) else { return nil }
+        // The reader hands back the stored frames with the rotation not
+        // applied, so the painter has to apply it. Use the same orientation
+        // enum Vision was given rather than the raw transform: Core Image's
+        // y-up space and the transform's y-down convention disagree, and
+        // applying the matrix directly turns the clip upside down.
+        let transform = (try? await track.load(.preferredTransform)) ?? .identity
+        let orientation = PoseExtractor.orientation(for: transform)
 
         let releaseTime = kin.time(analysis.moments.release)
         let start = max(releaseTime - leadIn, 0)
@@ -39,7 +46,17 @@ enum VideoExport {
             duration: CMTime(seconds: max(end - start, 0.5), preferredTimescale: 600))
 
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            // Modern iPhone video is 10-bit HLG in BT.2020. Decoded as-is it
+            // comes out blown to white, so ask the decoder to tone-map down to
+            // ordinary Rec. 709 on the way out. This is the common case for
+            // user footage, not an edge case.
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ],
+        ])
         reader.add(output)
 
         let url = FileManager.default.temporaryDirectory
@@ -68,7 +85,8 @@ enum VideoExport {
         writer.startSession(atSourceTime: .zero)
         reader.startReading()
 
-        let painter = Painter(analysis: analysis, width: width, height: height)
+        let painter = Painter(analysis: analysis, width: width, height: height,
+                              range: start...end, orientation: orientation)
         let ciContext = CIContext()
         let expected = max(Int((end - start) * kin.fps), 1)
         var written = 0
@@ -121,19 +139,46 @@ private final class Painter {
     let height: Int
     /// Where the video sits inside the vertical frame.
     let videoRect: CGRect
+    /// The part of the source frame we actually show, in normalised source
+    /// coordinates.
+    let crop: CGRect
 
-    init(analysis: Analysis, width: Int, height: Int) {
+    let orientation: CGImagePropertyOrientation
+
+    init(analysis: Analysis, width: Int, height: Int, range: ClosedRange<Double>,
+         orientation: CGImagePropertyOrientation) {
         self.analysis = analysis
         self.width = width
         self.height = height
+        self.orientation = orientation
+
+        // The lower third carries the numbers; the clip gets everything above.
+        // The clip gets everything above the numbers. These two add up with
+        // the text block below to exactly 1920 — change one and check the
+        // other, or the wordmark lands on top of a stat.
+        let topInset: CGFloat = 150
+        let videoHeight: CGFloat = 1080
+        videoRect = CGRect(x: 0, y: CGFloat(height) - topInset - videoHeight,
+                           width: CGFloat(width), height: videoHeight)
+
+        // Crop to the bowler rather than letterboxing the whole ground. A wide
+        // shot squeezed into a vertical frame leaves the bowler about a
+        // seventh of the width, which is unwatchable at thumbnail size — and a
+        // clip nobody watches is a loop that never closes.
         let aspect = CGFloat(analysis.kinematics.aspect)
-        // Full width, parked near the top so the numbers get the lower third —
-        // which is where a feed's own interface chrome is least likely to sit
-        // over them.
-        let h = CGFloat(width) / aspect
-        let topInset: CGFloat = 250
-        videoRect = CGRect(x: 0, y: CGFloat(height) - topInset - h,
-                           width: CGFloat(width), height: h)
+        let outputAspect = videoRect.width / videoRect.height
+        let cropWidth = min(outputAspect / aspect, 1.0)
+        let cropHeight = min(cropWidth * aspect / outputAspect, 1.0)
+
+        let kin = analysis.kinematics
+        var centres: [CGFloat] = []
+        for i in kin.frames.indices where range.contains(kin.time(i)) {
+            if let p = kin.frames[i].pelvis { centres.append(p.x) }
+        }
+        centres.sort()
+        let centre = centres.isEmpty ? 0.5 : centres[centres.count / 2]
+        let x = min(max(centre - cropWidth / 2, 0), 1 - cropWidth)
+        crop = CGRect(x: x, y: (1 - cropHeight) / 2, width: cropWidth, height: cropHeight)
     }
 
     func draw(source: CVPixelBuffer, poseFrame: Int,
@@ -153,8 +198,17 @@ private final class Painter {
         context.setFillColor(UIColor(red: 0.035, green: 0.043, blue: 0.039, alpha: 1).cgColor)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
-        let ci = CIImage(cvPixelBuffer: source)
-        if let cg = ciContext.createCGImage(ci, from: ci.extent) {
+        // Turn the frame the right way up, then bring it back to the origin
+        // so the crop below can work in plain 0...1 coordinates.
+        var ci = CIImage(cvPixelBuffer: source).oriented(orientation)
+        ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX,
+                                                  y: -ci.extent.minY))
+        let full = ci.extent
+        let cropped = CGRect(x: full.minX + crop.minX * full.width,
+                             y: full.minY + crop.minY * full.height,
+                             width: crop.width * full.width,
+                             height: crop.height * full.height)
+        if let cg = ciContext.createCGImage(ci, from: cropped) {
             context.draw(cg, in: videoRect)
         }
 
@@ -163,10 +217,13 @@ private final class Painter {
     }
 
     private func screen(_ p: CGPoint) -> CGPoint {
-        // Vision's origin is bottom-left with y up, and so is Core Graphics',
-        // so this is a straight scale into the video's rect.
-        CGPoint(x: videoRect.minX + p.x * videoRect.width,
-                y: videoRect.minY + p.y * videoRect.height)
+        // Vision's origin is bottom-left with y up, and so is Core Graphics'.
+        // The landmark is first expressed relative to the crop, so the
+        // skeleton follows the same framing the picture does.
+        let x = (p.x - crop.minX) / crop.width
+        let y = (p.y - crop.minY) / crop.height
+        return CGPoint(x: videoRect.minX + x * videoRect.width,
+                       y: videoRect.minY + y * videoRect.height)
     }
 
     private func drawTelestration(poseFrame: Int, in context: CGContext) {
