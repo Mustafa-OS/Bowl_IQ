@@ -154,13 +154,21 @@ struct ActivityCard: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .contentShape(Rectangle())
-                // Double tap to like, single tap to open. The double has to
-                // be declared first or the single swallows it.
-                .onTapGesture(count: 2) { location in
-                    if !liked { model.toggleLike(item.id) }
-                    burst = BurstPoint(at: location)
-                }
-                .onTapGesture { showingClip = true }
+                // Double tap to like, single tap to open — and said as one
+                // exclusive gesture rather than two stacked modifiers, so
+                // which one wins is decided here rather than by the order
+                // they happen to be written in.
+                .gesture(
+                    SpatialTapGesture(count: 2)
+                        .onEnded { event in
+                            if !liked { model.toggleLike(item.id) }
+                            burst = BurstPoint(at: event.location)
+                        }
+                        .exclusively(before: TapGesture().onEnded {
+                            showingClip = true
+                        })
+                )
+                .sensoryFeedback(.impact(weight: .light), trigger: liked)
                 .overlay {
                     if let burst {
                         HeartBurst(at: burst.location) { self.burst = nil }
