@@ -228,15 +228,7 @@ struct ClipCard: View {
         let new = AVPlayer(playerItem: item)
         new.isMuted = true
         new.actionAtItemEnd = .none
-        // HDR phone clips render blown out against a dark interface.
-        let asset = AVURLAsset(url: self.item.videoURL)
-        if let composition = try? await AVMutableVideoComposition
-            .videoComposition(withPropertiesOf: asset) {
-            composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-            composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
-            composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
-            item.videoComposition = composition
-        }
+        item.videoComposition = await VideoTone.composition(for: self.item.videoURL)
         player = new
         for _ in 0..<80 {
             if item.status == .readyToPlay { break }
