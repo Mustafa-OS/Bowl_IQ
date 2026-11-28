@@ -114,6 +114,18 @@ struct ReplayView: View {
     private func start() {
         guard player == nil else { return }
         let item = AVPlayerItem(url: analysis.videoURL)
+        // Phone clips are HLG HDR. Left alone the player renders them blown
+        // out against a dark interface, so pin playback to Rec. 709.
+        Task {
+            let asset = AVURLAsset(url: analysis.videoURL)
+            if let composition = try? await AVMutableVideoComposition.videoComposition(
+                withPropertiesOf: asset) {
+                composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+                composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+                composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+                item.videoComposition = composition
+            }
+        }
         let new = AVPlayer(playerItem: item)
         new.actionAtItemEnd = .pause
         player = new

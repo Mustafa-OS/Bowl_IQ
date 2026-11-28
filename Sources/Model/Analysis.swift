@@ -46,6 +46,10 @@ nonisolated struct Analysis: Sendable {
     let measurements: [Measurement]
     /// The headline. Hand speed at release, in km/h.
     let releaseSpeedKMH: Double?
+    /// The release position in three dimensions, when it could be read.
+    /// Filled in after the main pass, because it needs to know which frame
+    /// release was.
+    var pose3D: Pose3D?
 
     var releaseTime: Double { kinematics.time(moments.release) }
 

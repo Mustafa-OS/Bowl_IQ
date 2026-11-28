@@ -24,6 +24,17 @@ final class AppModel {
 
     private let extractor = PoseExtractor()
 
+    /// The figure on the home screen: a real release, read off the lead
+    /// sample. Loaded once, here, so there is one place that knows how a
+    /// stored pose is found.
+    let heroPose: Pose3D? = AppModel.loadPose("nets-3d")
+
+    static func loadPose(_ name: String) -> Pose3D? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Pose3D.self, from: data)
+    }
+
     init() {
         let saved = UserDefaults.standard.double(forKey: "statureCM")
         if saved > 100 { statureCM = saved }
@@ -86,6 +97,17 @@ final class AppModel {
                 }
                 analysis = result
                 stage = .results
+
+                // The three-dimensional read of the release frame comes after,
+                // because only now do we know which frame that is. It is one
+                // frame, so it lands a moment after the results do rather than
+                // holding them up.
+                let releaseTime = result.releaseTime
+                if let name = archiveName, let cached = Self.loadPose("\(name)-3d") {
+                    analysis?.pose3D = cached
+                } else if let live = await Pose3DExtractor.pose(url: url, at: releaseTime) {
+                    analysis?.pose3D = live
+                }
             } catch {
                 stage = .failed(error.localizedDescription)
             }
