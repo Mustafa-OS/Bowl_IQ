@@ -43,6 +43,7 @@ struct MainShell: View {
     @Environment(AppModel.self) private var model
     @State private var tab: MainTab = MainShell.startingTab
     @State private var showingFilm = ProcessInfo.processInfo.arguments.contains("-film")
+    @State private var showingNets = ProcessInfo.processInfo.arguments.contains("-nets")
 
     /// Demo and screenshot deep link: -tab discover|map|history|profile.
     static var startingTab: MainTab {
@@ -73,6 +74,10 @@ struct MainShell: View {
             BowlTabBar(selection: $tab) { showingFilm = true }
         }
         .sheet(isPresented: $showingFilm) { FilmSheet() }
+        // Deep link straight into a session, for testing and for demos.
+        .fullScreenCover(isPresented: $showingNets) {
+            NetsModeView { showingNets = false }
+        }
     }
 }
 
