@@ -12,6 +12,10 @@ struct ReplayView: View {
     @Binding var frameIndex: Int
     var showsSkeleton = true
     var showsTrail = true
+    /// Set by the results screen's slow-motion toggle; nil leaves the
+    /// transport's own speed buttons in charge.
+    var forcedRate: Float?
+    var maxHeight: CGFloat = 420
 
     @State private var player: AVPlayer?
     @State private var observer: Any?
@@ -39,11 +43,21 @@ struct ReplayView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { togglePlay() }
             }
-            .aspectRatio(aspect, contentMode: .fit)
+            // A fixed box the clip letterboxes inside, rather than an aspect
+            // ratio it dictates: a portrait clip at full width is taller than
+            // the screen and pushes everything measured off the bottom of it.
+            // The GeometryReader is greedy, so capping its height is the only
+            // thing it listens to.
+            .frame(height: maxHeight)
 
             transport
         }
         .onAppear(perform: start)
+        .onChange(of: forcedRate) { _, value in
+            guard let value else { return }
+            rate = value
+            if playing { player?.rate = value }
+        }
         .onDisappear {
             if let observer { player?.removeTimeObserver(observer) }
             player?.pause()
@@ -217,6 +231,10 @@ struct SkeletonOverlay: View {
     let frameIndex: Int
     var showsSkeleton = true
     var showsTrail = true
+    /// Set by the results screen's slow-motion toggle; nil leaves the
+    /// transport's own speed buttons in charge.
+    var forcedRate: Float?
+    var maxHeight: CGFloat = 420
 
     var body: some View {
         Canvas { context, size in

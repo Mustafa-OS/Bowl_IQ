@@ -22,6 +22,39 @@ nonisolated struct Measurement: Identifiable, Sendable, Hashable {
         guard let value else { return "—" }
         return String(format: "%.\(decimals)f", value)
     }
+
+    /// Whether this is something to be pleased about.
+    ///
+    /// Only given where there is a threshold worth standing behind. Arm speed
+    /// and run-up speed get none: faster is better in both, but there is no
+    /// number above which a club bowler is "good" that would survive being
+    /// asked where it came from, and a made-up verdict is worse than none.
+    enum Verdict: Sendable, Hashable {
+        case good(String)
+        case workOn(String)
+
+        var label: String {
+            switch self {
+            case .good(let text), .workOn(let text): text
+            }
+        }
+        var isGood: Bool { if case .good = self { true } else { false } }
+    }
+
+    var verdict: Verdict? {
+        guard let value else { return nil }
+        switch key {
+        case "front_knee_release":
+            // A front leg that stays braced through release passes the run-up
+            // into the ball; one that collapses leaks it. Portus et al.
+            return value >= 165 ? .good("braced") : .workOn("collapsing")
+        case "stride_length":
+            // Typical delivery strides run from about 75% to 110% of height.
+            return value >= 75 ? .good("full stride") : .workOn("short stride")
+        default:
+            return nil
+        }
+    }
 }
 
 /// The key moments of a delivery.
