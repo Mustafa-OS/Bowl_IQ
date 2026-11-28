@@ -1,3 +1,4 @@
+import Photos
 import SwiftUI
 
 struct ResultsView: View {
@@ -6,27 +7,34 @@ struct ResultsView: View {
 
     @State private var frameIndex = 0
     @State private var showsSkeleton = true
+    @State private var slowMo = false
     @State private var sharing: SharePayload?
     @State private var exporting = false
     @State private var exportProgress: Double = 0
+    @State private var shownSpeed: Double = 0
+    @State private var saved = false
 
     private var speed: Measurement? { analysis.measurement("release_hand_speed") }
 
+    /// The four that go in the grid. The headline is already the hero, so it
+    /// is not repeated here.
+    private var tiles: [Measurement] {
+        analysis.measurements.filter { $0.key != "release_hand_speed" }
+    }
+
     var body: some View {
-        ScrollViewReader { scroller in
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.lg) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 header
-                hero
                 ReplayView(analysis: analysis, frameIndex: $frameIndex,
-                           showsSkeleton: showsSkeleton)
+                           showsSkeleton: showsSkeleton, forcedRate: slowMo ? 0.25 : nil)
                 controls
-                moments
+                hero
+                grid
+                actions
                 if let pose = analysis.pose3D, pose.isUsable {
                     Pose3DView(pose: pose, bowlingSide: analysis.bowlingSide)
-                        .id("pose3d")
                 }
-                metrics
                 footnote
             }
             .screenPadding()
@@ -34,24 +42,17 @@ struct ResultsView: View {
         }
         .background(Color.backdrop.ignoresSafeArea())
         .scrollIndicators(.hidden)
-        .sensoryFeedback(.success, trigger: exporting) { was, now in was && !now }
-        .task {
-            guard ProcessInfo.processInfo.arguments.contains("-3d") else { return }
-            try? await Task.sleep(for: .milliseconds(900))
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
-                scroller.scrollTo("pose3d", anchor: .center)
-            }
-        }
         .onAppear {
             frameIndex = analysis.moments.release
-            // Screenshot/verification hook: render the share clip on open and
-            // leave it where a test can find it.
+            // The number climbs to what it is, because a speed appearing out
+            // of nowhere is just a label and a speed arriving is a result.
+            shownSpeed = 0
+            withAnimation(.easeOut(duration: 1.0)) {
+                shownSpeed = speed?.value ?? 0
+            }
             if ProcessInfo.processInfo.arguments.contains("-export") { export() }
         }
-        .sheet(item: $sharing) { payload in
-            ShareSheet(items: [payload.url])
-        }
-        }
+        .sheet(item: $sharing) { ShareSheet(items: [$0.url]) }
     }
 
     // MARK: - Pieces
@@ -66,63 +67,14 @@ struct ResultsView: View {
                     .background(Color.elevated, in: Circle())
             }
             .buttonStyle(.plain)
-
             Spacer()
-
             Text(analysis.clipName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.textSecondary)
-
             Spacer()
-
-            Button { export() } label: {
-                ZStack {
-                    Circle().fill(Color.seam).frame(width: 40, height: 40)
-                    if exporting {
-                        Circle()
-                            .trim(from: 0, to: exportProgress)
-                            .stroke(Color.textPrimary,
-                                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .frame(width: 28, height: 28)
-                    } else {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.textPrimary)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(exporting)
+            Color.clear.frame(width: 40, height: 40)
         }
         .padding(.top, Space.sm)
-    }
-
-    /// The number people came for.
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .lastTextBaseline, spacing: Space.sm) {
-                Text(speed?.formatted ?? "—")
-                    .font(.figure(TypeSize.hero))
-                    .foregroundStyle(Color.flame)
-                    .contentTransition(.numericText())
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("mph")
-                        .font(.body.weight(.bold))
-                        .foregroundStyle(Color.flame.opacity(0.75))
-                    Text("hand speed")
-                        .font(.caption)
-                        .foregroundStyle(Color.textSecondary)
-                }
-                Spacer()
-            }
-            Text(speed?.isAvailable == true
-                 ? "At release, \(analysis.bowlingSide.label.lowercased())-arm. An indication, not a radar gun."
-                 : speed?.detail ?? "")
-                .font(.caption)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     private var controls: some View {
@@ -139,75 +91,96 @@ struct ResultsView: View {
             .sensoryFeedback(.selection, trigger: showsSkeleton)
 
             Button {
-                frameIndex = analysis.moments.release
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { slowMo.toggle() }
             } label: {
-                Chip(text: "Jump to release", systemImage: "smallcircle.filled.circle",
+                Chip(text: "0.25×", systemImage: "tortoise",
+                     tint: slowMo ? Color.backdrop : Color.textSecondary)
+                    .background(slowMo ? Color.flame : .clear, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: slowMo)
+
+            Button { frameIndex = analysis.moments.release } label: {
+                Chip(text: "Release", systemImage: "smallcircle.filled.circle",
                      tint: Color.seam)
             }
             .buttonStyle(.plain)
 
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 
-    private var moments: some View {
-        HStack(spacing: Space.sm) {
-            momentChip("Back foot", analysis.moments.backFootContact, Color.textSecondary)
-            momentChip("Front foot", analysis.moments.frontFootContact, Color.flame)
-            momentChip("Release", analysis.moments.release, Color.seam)
-        }
-    }
-
-    private func momentChip(_ label: String, _ index: Int?, _ colour: Color) -> some View {
-        Button {
-            if let index { frameIndex = index }
-        } label: {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(spacing: Space.xs) {
-                    Circle().fill(colour).frame(width: 6, height: 6)
-                    Text(label)
-                        .font(.caption)
-                        .foregroundStyle(Color.textSecondary)
-                }
-                Text(index.map { String(format: "%.2fs", analysis.kinematics.time($0)) } ?? "—")
-                    .font(.figure(TypeSize.body))
-                    .foregroundStyle(index == nil ? Color.textSecondary : Color.textPrimary)
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .lastTextBaseline, spacing: Space.sm) {
+                Text("\(Int(shownSpeed.rounded()))")
+                    .font(.figure(TypeSize.hero + 20))
+                    .foregroundStyle(Color.flame)
+                    .contentTransition(.numericText())
+                Text("mph")
+                    .font(.title)
+                    .foregroundStyle(Color.flame.opacity(0.8))
+                Spacer()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(Space.md)
+            Text(speed?.isAvailable == true
+                 ? "Hand speed at release, \(analysis.bowlingSide.label.lowercased())-arm. "
+                   + "An indication, not a radar gun."
+                 : speed?.detail ?? "")
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.plain)
-        .disabled(index == nil)
     }
 
-    private var metrics: some View {
-        VStack(alignment: .leading, spacing: Space.md) {
-            SectionLabel(text: "The action")
-            ForEach(analysis.measurements.filter { $0.key != "release_hand_speed" }) { m in
-                HStack(alignment: .firstTextBaseline, spacing: Space.md) {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(m.label)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(m.isAvailable ? Color.textPrimary
-                                                           : Color.textSecondary)
-                        Text(m.detail)
-                            .font(.caption)
-                            .foregroundStyle(Color.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: Space.sm)
-                    HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
-                        Text(m.formatted)
-                            .font(.figure(TypeSize.title))
-                            .foregroundStyle(m.isAvailable ? Color.flame : Color.textSecondary)
-                        Text(m.unit)
-                            .font(.caption)
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                }
-                .card(Space.lg)
-            }
+    private var grid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.md),
+                            GridItem(.flexible(), spacing: Space.md)],
+                  spacing: Space.md) {
+            ForEach(tiles) { MetricTile(measurement: $0) }
         }
+    }
+
+    private var actions: some View {
+        HStack(spacing: Space.md) {
+            Button {
+                model.toggleLike(analysis.videoURL.lastPathComponent)
+            } label: {
+                let liked = model.isLiked(analysis.videoURL.lastPathComponent)
+                actionLabel(liked ? "Liked" : "Like",
+                            symbol: liked ? "heart.fill" : "heart",
+                            tint: liked ? Color.seam : Color.textPrimary)
+            }
+            .buttonStyle(.plain)
+
+            Button { export() } label: {
+                actionLabel(exporting ? "\(Int(exportProgress * 100))%" : "Share",
+                            symbol: "square.and.arrow.up", tint: Color.textPrimary,
+                            fill: Color.seam)
+            }
+            .buttonStyle(.plain)
+            .disabled(exporting)
+
+            Button { save() } label: {
+                actionLabel(saved ? "Saved" : "Save",
+                            symbol: saved ? "checkmark" : "square.and.arrow.down",
+                            tint: Color.textPrimary)
+            }
+            .buttonStyle(.plain)
+            .disabled(saved)
+        }
+        .sensoryFeedback(.success, trigger: saved)
+        .sensoryFeedback(.success, trigger: exporting) { was, now in was && !now }
+    }
+
+    private func actionLabel(_ text: String, symbol: String, tint: Color,
+                             fill: Color = .elevated) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Space.md)
+            .background(fill, in: RoundedRectangle(cornerRadius: Radius.button,
+                                                   style: .continuous))
     }
 
     private var footnote: some View {
@@ -219,16 +192,13 @@ struct ResultsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Build the clip people actually post: the delivery, slowed down, with
-    /// the skeleton and the numbers burned in, sized for a vertical feed.
+    // MARK: - Work
+
     private func export() {
         exporting = true
         exportProgress = 0
         Task {
-            let video = await VideoExport.render(analysis: analysis) { value in
-                exportProgress = value
-            }
-            // A still is better than nothing if the encoder refuses the clip.
+            let video = await VideoExport.render(analysis: analysis) { exportProgress = $0 }
             var url = video
             if url == nil {
                 url = await ShareCard.render(analysis: analysis, frameIndex: frameIndex)
@@ -236,6 +206,56 @@ struct ResultsView: View {
             exporting = false
             if let url { sharing = SharePayload(url: url) }
         }
+    }
+
+    private func save() {
+        Task {
+            let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard status == .authorized || status == .limited else { return }
+            let url = analysis.videoURL
+            try? await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+            }
+            saved = true
+        }
+    }
+}
+
+/// One metric, as a tile. Value, unit, and a verdict where there is one worth
+/// giving.
+struct MetricTile: View {
+    let measurement: Measurement
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            Text(measurement.label)
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
+                .lineLimit(2, reservesSpace: true)
+
+            HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
+                Text(measurement.formatted)
+                    .font(.figure(TypeSize.title))
+                    .foregroundStyle(measurement.isAvailable ? Color.textPrimary
+                                                             : Color.textSecondary)
+                Text(measurement.unit)
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
+            }
+
+            if let verdict = measurement.verdict {
+                Label(verdict.label, systemImage: verdict.isGood
+                      ? "checkmark.circle.fill" : "arrow.up.circle.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(verdict.isGood ? Color.good : Color.workOn)
+            } else {
+                Text(measurement.isAvailable ? "for context" : "not measured")
+                    .font(.caption2)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 

@@ -40,6 +40,12 @@ extension Color {
     static let seam = Color(hex: 0xE0483E)
     /// Flame: what you got. Speeds, rankings, anything ranked or beaten.
     static let flame = Color(hex: 0xF5A524)
+
+    /// Status, and only status. Not a third accent: these appear on a
+    /// verdict label and never without the word that says what they mean, so
+    /// nobody has to know the colour code to read the screen.
+    static let good = Color(hex: 0x3DBE6B)
+    static let workOn = Color.flame
 }
 
 // MARK: - Space
