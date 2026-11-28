@@ -10,11 +10,14 @@ struct ProfileView: View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                Text("Profile")
-                    .font(.hero)
-                    .foregroundStyle(Color.textPrimary)
+                header
 
-                summary
+                progress
+
+                if !model.history.isEmpty {
+                    week
+                    recent
+                }
 
                 VStack(alignment: .leading, spacing: Space.md) {
                     SectionLabel(text: "Your action")
@@ -59,6 +62,25 @@ struct ProfileView: View {
                             symbol: "ruler")
                     }
                     .buttonStyle(.plain)
+
+                    HStack(spacing: Space.md) {
+                        Image(systemName: "person.text.rectangle")
+                            .font(.body.weight(.semibold))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(Color.tan)
+                        Text("Your name")
+                            .font(.body)
+                            .foregroundStyle(Color.textPrimary)
+                        Spacer(minLength: Space.sm)
+                        TextField("You", text: $model.displayName)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.words)
+                            .submitLabel(.done)
+                            .frame(maxWidth: 160)
+                    }
+                    .card()
                 }
 
                 VStack(alignment: .leading, spacing: Space.md) {
@@ -79,23 +101,179 @@ struct ProfileView: View {
         .sheet(isPresented: $showingHelp) { HelpSheet() }
     }
 
-    private var summary: some View {
-        HStack(spacing: Space.xl) {
-            stat(value: model.history.count, label: "deliveries")
-            stat(value: model.fastestMPH ?? 0, label: "best mph", flame: true)
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(spacing: Space.lg) {
+            // Initials rather than a photo. There is no account and no
+            // upload, so there is no avatar to fetch — and a ring of gold is
+            // a better badge than a grey silhouette.
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [Color.elevated, Color.surface],
+                                         startPoint: .top, endPoint: .bottom))
+                Circle()
+                    .strokeBorder(Color.gold.opacity(0.7), lineWidth: 2)
+                Text(initials)
+                    .font(.condensed(TypeSize.title))
+                    .foregroundStyle(Color.textPrimary)
+            }
+            .frame(width: 72, height: 72)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.displayName)
+                    .font(.title)
+                    .foregroundStyle(Color.textPrimary)
+                Text(homeClub)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textSecondary)
+                if let best = model.fastestMPH {
+                    Badge(text: "#\(rankAmongAll(best)) of \(model.knownSpeeds.count)")
+                        .padding(.top, Space.xs)
+                }
+            }
             Spacer(minLength: 0)
         }
+    }
+
+    private var initials: String {
+        let parts = model.displayName.split(separator: " ").prefix(2)
+        let letters = parts.compactMap { $0.first }.map(String.init)
+        return letters.isEmpty ? "?" : letters.joined().uppercased()
+    }
+
+    private var homeClub: String {
+        model.history.compactMap(\.club).first ?? "No club yet"
+    }
+
+    private func rankAmongAll(_ mph: Int) -> Int {
+        Leaderboard.rank(of: mph, among: model.knownSpeeds)
+    }
+
+    // MARK: - Progress
+
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            SectionLabel(text: "Your progress")
+            HStack(spacing: Space.md) {
+                tile(symbol: "bolt.fill", label: "Fastest",
+                     value: model.fastestMPH.map(String.init) ?? "—", unit: "mph",
+                     gold: true)
+                tile(symbol: "figure.cricket", label: "Deliveries",
+                     value: "\(model.history.count)", unit: "measured")
+            }
+            HStack(spacing: Space.md) {
+                tile(symbol: "calendar", label: "This week",
+                     value: "\(thisWeek.count)", unit: thisWeek.count == 1 ? "ball" : "balls")
+                tile(symbol: "chart.line.uptrend.xyaxis", label: "Average",
+                     value: averageMPH.map(String.init) ?? "—", unit: "mph")
+            }
+        }
+    }
+
+    private var thisWeek: [HistoryEntry] {
+        let since = Date.now.addingTimeInterval(-7 * 24 * 3600)
+        return model.history.filter { $0.date >= since }
+    }
+
+    private var averageMPH: Int? {
+        guard !model.history.isEmpty else { return nil }
+        return Int((Double(model.history.map(\.speedMPH).reduce(0, +))
+                    / Double(model.history.count)).rounded())
+    }
+
+    private func tile(symbol: String, label: String, value: String, unit: String,
+                      gold: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: symbol)
+                    .font(.caption.weight(.semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Color.tan)
+                Text(label.uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .tracking(1)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
+                Text(value)
+                    .font(.figure(TypeSize.title))
+                    .foregroundStyle(gold ? Color.gold : Color.textPrimary)
+                    .shadow(color: gold ? Color.gold.opacity(0.45) : .clear, radius: 12)
+                Text(unit)
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
-    private func stat(value: Int, label: String, flame: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text("\(value)")
-                .font(.figure(TypeSize.title))
-                .foregroundStyle(flame ? Color.gold : Color.textPrimary)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(Color.textSecondary)
+    // MARK: - The week
+
+    /// Every delivery of the last seven days, newest on the right.
+    ///
+    /// A bar per ball rather than a line through an average: an over has six
+    /// numbers in it and the interesting thing is the spread, not the mean.
+    private var week: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            SectionLabel(text: "Last ten balls")
+            let balls = Array(model.history.prefix(10).reversed())
+            let top = Double(balls.map(\.speedMPH).max() ?? 1)
+            HStack(alignment: .bottom, spacing: Space.sm) {
+                ForEach(balls) { ball in
+                    let share = top > 0 ? Double(ball.speedMPH) / top : 0
+                    VStack(spacing: Space.xs) {
+                        Text("\(ball.speedMPH)")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Color.textSecondary)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(LinearGradient(
+                                colors: [Color.gold, Color.gold.opacity(0.35)],
+                                startPoint: .top, endPoint: .bottom))
+                            .frame(height: max(12, 90 * share))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 120, alignment: .bottom)
+            .card()
+        }
+    }
+
+    // MARK: - Recent
+
+    private var recent: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            SectionLabel(text: "Recent activity")
+            VStack(spacing: Space.sm) {
+                ForEach(model.history.prefix(4)) { entry in
+                    HStack(spacing: Space.md) {
+                        ZStack {
+                            Circle().fill(Color.ballRed.opacity(0.18))
+                            Image(systemName: "figure.cricket")
+                                .font(.body.weight(.semibold))
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(Color.ballRed)
+                        }
+                        .frame(width: 40, height: 40)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.textPrimary)
+                                .lineLimit(1)
+                            Text(entry.date.formatted(.dateTime.weekday(.wide)
+                                                      .day().month(.abbreviated)))
+                                .font(.caption)
+                                .foregroundStyle(Color.textSecondary)
+                        }
+                        Spacer(minLength: Space.sm)
+                        SpeedLabel(mph: Double(entry.speedMPH), size: TypeSize.body)
+                    }
+                    .card()
+                }
+            }
         }
     }
 

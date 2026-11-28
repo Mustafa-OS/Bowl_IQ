@@ -42,7 +42,8 @@ extension Post {
         guard let url = videoURL else { return nil }
         return ClipItem(id: id, videoURL: url, bowler: bowler,
                         club: Clubs.club(clubID)?.name ?? "", speedMPH: speedMPH,
-                        seedLikes: seedLikes, archiveName: clipID)
+                        seedLikes: seedLikes, releaseTime: releaseTime,
+                        archiveName: clipID)
     }
 }
 

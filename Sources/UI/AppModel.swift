@@ -22,6 +22,13 @@ final class AppModel {
         didSet { UserDefaults.standard.set(statureCM, forKey: "statureCM") }
     }
 
+    /// What the share card and your own clips call you. Local to this phone
+    /// — there is no account to attach it to — so it is a label, not an
+    /// identity.
+    var displayName: String = UserDefaults.standard.string(forKey: "bowlerName") ?? "You" {
+        didSet { UserDefaults.standard.set(displayName, forKey: "bowlerName") }
+    }
+
     /// Which arm bowls. Nets Mode watches it to spot each delivery, so this
     /// is a setting rather than something guessed per clip.
     var bowlingArm: Side = .right {

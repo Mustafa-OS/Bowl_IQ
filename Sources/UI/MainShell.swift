@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Where you are in the app.
 ///
@@ -7,12 +8,12 @@ import SwiftUI
 /// which is why it is a button sitting on top of the bar rather than a fifth
 /// equal tab.
 enum MainTab: Hashable, CaseIterable {
-    case discover, map, history, profile
+    case map, discover, history, profile
 
     var title: String {
         switch self {
-        case .discover: "Discover"
         case .map:      "Map"
+        case .discover: "Discover"
         case .history:  "History"
         case .profile:  "Profile"
         }
@@ -20,8 +21,8 @@ enum MainTab: Hashable, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .discover: "square.stack"
         case .map:      "map"
+        case .discover: "square.stack"
         case .history:  "clock.arrow.circlepath"
         case .profile:  "person"
         }
@@ -31,8 +32,8 @@ enum MainTab: Hashable, CaseIterable {
     /// name, which is harmless.
     var filledSymbol: String {
         switch self {
-        case .discover: "square.stack.fill"
         case .map:      "map.fill"
+        case .discover: "square.stack.fill"
         case .history:  "clock.arrow.circlepath"
         case .profile:  "person.fill"
         }
@@ -48,9 +49,9 @@ struct MainShell: View {
     /// Demo and screenshot deep link: -tab discover|map|history|profile.
     static var startingTab: MainTab {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .discover }
+        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .map }
         return MainTab.allCases.first { $0.title.lowercased() == args[i + 1].lowercased() }
-            ?? .discover
+            ?? .map
     }
 
     var body: some View {
@@ -59,8 +60,8 @@ struct MainShell: View {
 
             Group {
                 switch tab {
-                case .discover: DiscoverView()
                 case .map:      ClubMapView()
+                case .discover: DiscoverView()
                 case .history:  HistoryView()
                 case .profile:  ProfileView()
                 }
@@ -131,8 +132,8 @@ struct BowlTabBar: View {
     var body: some View {
         ZStack(alignment: .top) {
             HStack(spacing: 0) {
-                item(.discover)
                 item(.map)
+                item(.discover)
                 // The gap the Film button sits in.
                 Color.clear.frame(width: Self.filmSize + Space.lg)
                 item(.history)
@@ -243,6 +244,8 @@ struct FilmSheet: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var showingNets = false
     @State private var showingCamera = false
+    @State private var showingFiles = false
+    @State private var showingSamples = false
     @State private var importing = false
 
     var body: some View {
@@ -263,11 +266,21 @@ struct FilmSheet: View {
             }
 
             PhotosPicker(selection: $photoItem, matching: .videos, photoLibrary: .shared()) {
-                FilmOptionLabel(title: importing ? "Loading clip" : "Upload",
-                                detail: "Pick a clip from your camera roll.",
-                                symbol: "square.and.arrow.down")
+                FilmOptionLabel(title: importing ? "Loading clip" : "Pre-recorded video",
+                                detail: "Measure a delivery you filmed earlier.",
+                                symbol: "photo.stack.fill")
             }
             .disabled(importing)
+
+            option(title: "From Files", detail: "A clip from iCloud Drive or anywhere else.",
+                   symbol: "folder.fill") {
+                showingFiles = true
+            }
+
+            option(title: "Try a sample", detail: "Real footage that ships with the app.",
+                   symbol: "play.rectangle.fill") {
+                showingSamples = true
+            }
 
             Spacer(minLength: 0)
         }
@@ -276,7 +289,7 @@ struct FilmSheet: View {
         .padding(.bottom, Space.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
         .pitchBackground()
-        .presentationDetents([.height(420)])
+        .presentationDetents([.height(600), .large])
         .presentationBackground(Color.backdrop)
         .presentationDragIndicator(.visible)
         .fullScreenCover(isPresented: $showingNets) {
@@ -295,6 +308,28 @@ struct FilmSheet: View {
             guard let item else { return }
             importing = true
             Task { await load(item) }
+        }
+        // A clip that never went through Photos — AirDropped from a coach,
+        // exported from an editor, sitting in iCloud Drive.
+        .fileImporter(isPresented: $showingFiles, allowedContentTypes: [.movie, .video]) { result in
+            guard case .success(let picked) = result else { return }
+            // A file outside the app's own container needs the sandbox opened
+            // for as long as it takes to copy it in.
+            let opened = picked.startAccessingSecurityScopedResource()
+            defer { if opened { picked.stopAccessingSecurityScopedResource() } }
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent("files-\(UUID().uuidString).\(picked.pathExtension)")
+            guard (try? FileManager.default.copyItem(at: picked, to: copy)) != nil else { return }
+            dismiss()
+            model.analyse(url: copy, name: picked.deletingPathExtension().lastPathComponent)
+        }
+        .sheet(isPresented: $showingSamples) {
+            SampleClipSheet { clip in
+                showingSamples = false
+                guard let url = clip.url else { return }
+                dismiss()
+                model.analyse(url: url, name: clip.title)
+            }
         }
     }
 

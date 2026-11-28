@@ -82,17 +82,25 @@ struct HistoryView: View {
 struct ClipThumbnail: View {
     let url: URL
     var seconds: Double = 0.4
+    /// Fitted rather than filled. Anything drawing landmarks over the still
+    /// needs the whole frame, uncropped, or the drawing lands in the wrong
+    /// place.
+    var fit = false
     @State private var image: Image?
 
     var body: some View {
-        ZStack {
-            Color.elevated
-            if let image {
-                image.resizable().aspectRatio(contentMode: .fill)
+        // The picture is an overlay, not a sibling in a stack: a fill-scaled
+        // image is larger than the box it is shown in, and as a sibling it
+        // grows the layout, which quietly pushes whatever is aligned to the
+        // bottom of the card off the bottom of the card.
+        Color.elevated
+            .overlay {
+                if let image {
+                    image.resizable().aspectRatio(contentMode: fit ? .fit : .fill)
+                }
             }
-        }
-        .clipped()
-        .task {
+            .clipped()
+        .task(id: url) {
             guard image == nil else { return }
             image = await Thumbnails.frame(of: url, at: seconds)
         }
