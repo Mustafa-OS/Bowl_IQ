@@ -7,24 +7,25 @@ struct MastheadBar: View {
     var subtitle: String?
 
     var body: some View {
-        HStack(spacing: 9) {
-            Circle().fill(Color.ball).frame(width: 13, height: 13)
+        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+            Circle().fill(Color.seam)
+                .frame(width: 12, height: 12)
+                .alignmentGuide(.firstTextBaseline) { $0.height * 0.85 }
             Text("BowlIQ")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Color.bone)
+                .font(.condensed(TypeSize.body + 5))
+                .foregroundStyle(Color.textPrimary)
             if let subtitle {
                 Text(subtitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.bone.opacity(0.4))
-                    .padding(.leading, 2)
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .screenPadding()
+        .padding(.vertical, Space.md)
         .background(.ultraThinMaterial)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.hairline).frame(height: 1)
+            Rectangle().fill(Color.separator).frame(height: 1)
         }
     }
 }
@@ -39,7 +40,7 @@ struct ClubSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.lg) {
                 header
                 if posts.isEmpty {
                     empty
@@ -49,38 +50,38 @@ struct ClubSheet: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 18)
-            .padding(.bottom, 36)
+            .screenPadding()
+            .padding(.top, Space.lg)
+            .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.ground)
+        .background(Color.backdrop)
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(club.name)
-                .font(.display(23))
-                .foregroundStyle(Color.bone)
+                .font(.title)
+                .foregroundStyle(Color.textPrimary)
             Text(club.where_)
-                .font(.system(size: 13.5))
-                .foregroundStyle(Color.bone.opacity(0.5))
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: Space.md) {
             Text("No deliveries from here yet.")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.bone.opacity(0.85))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.textPrimary)
             Text("Film one at this club and it lands on the map with your speed on it. "
                  + "Nobody is the first from \(club.name) twice.")
-                .font(.system(size: 13))
-                .foregroundStyle(Color.bone.opacity(0.5))
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(16)
+        .card()
     }
 }
 
@@ -104,56 +105,53 @@ struct PostCard: View {
                     // and pushes the controls off the bottom.
                     .aspectRatio(4.0 / 5.0, contentMode: .fit)
                     .frame(maxWidth: .infinity)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 10,
-                                                      topTrailingRadius: 10,
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.card,
+                                                      topTrailingRadius: Radius.card,
                                                       style: .continuous))
 
-                HStack(alignment: .lastTextBaseline, spacing: 5) {
-                    Text("\(post.speedKMH)")
-                        .font(.readout(34, .bold))
-                        .foregroundStyle(.white)
-                    Text("km/h")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.pitchLight)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.black.opacity(0.35), in: Capsule())
-                .padding(14)
+                SpeedLabel(mph: Double(post.speedMPH), size: TypeSize.title)
+                    .padding(.horizontal, Space.md)
+                    .padding(.vertical, Space.sm)
+                    .background(Color.backdrop.opacity(0.55), in: Capsule())
+                    .padding(Space.md)
             }
 
-            VStack(alignment: .leading, spacing: 11) {
-                VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Space.md) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(post.bowler)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.bone)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.textPrimary)
                     Text(post.note)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Color.bone.opacity(0.48))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textSecondary)
                 }
 
-                HStack(spacing: 9) {
+                HStack(spacing: Space.sm) {
                     Button {
                         model.toggleLike(post.id)
                     } label: {
                         Label(liked ? "Liked" : "Like",
                               systemImage: liked ? "heart.fill" : "heart")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(liked ? Color.ball : Color.bone.opacity(0.75))
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .background(liked ? Color.ball.opacity(0.13) : Color.elevated,
-                                        in: Capsule())
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(liked ? Color.textPrimary : Color.textSecondary)
+                            .padding(.horizontal, Space.md)
+                            .padding(.vertical, Space.sm)
+                            .background(liked ? Color.seam : Color.elevated, in: Capsule())
+                            .scaleEffect(liked ? 1.04 : 1)
+                            .animation(.spring(response: 0.3, dampingFraction: 0.55),
+                                       value: liked)
                     }
                     .buttonStyle(.plain)
                     .sensoryFeedback(.impact(weight: .light), trigger: liked)
 
                     Button { share() } label: {
-                        Label(exporting ? "Making clip…" : "Share",
+                        Label(exporting ? "Making clip" : "Share",
                               systemImage: "square.and.arrow.up")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.sunken)
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .background(Color.pitch, in: Capsule())
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.textPrimary)
+                            .padding(.horizontal, Space.md)
+                            .padding(.vertical, Space.sm)
+                            .background(Color.elevated, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .disabled(exporting)
@@ -161,13 +159,15 @@ struct PostCard: View {
                     Spacer(minLength: 0)
                 }
             }
-            .padding(14)
+            .padding(Space.lg)
         }
-        .background(Color.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.surface,
+                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.hairline, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .stroke(Color.separator, lineWidth: 1)
         }
+        .sensoryFeedback(.success, trigger: exporting) { was, now in was && !now }
         .task {
             start()
             if ProcessInfo.processInfo.arguments.contains("-share") {
@@ -258,37 +258,31 @@ struct PostStrip: View {
     @State private var thumbnail: Image?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.md) {
             ZStack {
-                Color.sunken
+                Color.elevated
                 if let thumbnail {
                     thumbnail.resizable().aspectRatio(contentMode: .fill)
                 }
             }
             .frame(width: 44, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(Clubs.club(post.clubID)?.name ?? "")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.bone)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
-                HStack(alignment: .lastTextBaseline, spacing: 3) {
-                    Text("\(post.speedKMH)")
-                        .font(.readout(16, .bold))
-                        .foregroundStyle(Color.pitchLight)
-                    Text("km/h")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.bone.opacity(0.45))
-                }
+                SpeedLabel(mph: Double(post.speedMPH), size: TypeSize.body)
             }
             .frame(maxWidth: 140, alignment: .leading)
         }
-        .padding(8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(Space.sm)
+        .background(.ultraThinMaterial,
+                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.hairline, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .stroke(Color.separator, lineWidth: 1)
         }
         .task {
             guard thumbnail == nil, let url = post.videoURL else { return }

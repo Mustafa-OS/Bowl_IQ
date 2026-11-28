@@ -20,7 +20,7 @@ struct ClubMapView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.ground.ignoresSafeArea()
+            Color.backdrop.ignoresSafeArea()
 
             MapCanvas(camera: camera, reveal: reveal,
                       selectedID: selected?.id)
@@ -62,7 +62,7 @@ struct ClubMapView: View {
         .sheet(item: $selected) { club in
             ClubSheet(club: club)
                 .presentationDetents(Clubs.hasPosts(club.id) ? [.large] : [.height(260)])
-                .presentationBackground(Color.ground)
+                .presentationBackground(Color.backdrop)
                 .presentationDragIndicator(.visible)
         }
     }
@@ -81,8 +81,8 @@ struct ClubMapView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
+            .padding(.horizontal, Space.screen)
+            .padding(.bottom, Space.md)
         }
         .scrollIndicators(.hidden)
     }
@@ -98,30 +98,30 @@ struct ClubMapView: View {
 
     private var legend: some View {
         HStack(spacing: 14) {
-            key(Color.pitch, "has a delivery")
-            key(Color.bone.opacity(0.35), "no clips yet")
+            key(Color.seam, "has a delivery")
+            key(Color.textSecondary, "no clips yet")
             Spacer(minLength: 0)
             Text("pinch to zoom")
-                .font(.system(size: 10.5))
-                .foregroundStyle(Color.bone.opacity(0.3))
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 11)
+        .padding(.horizontal, Space.lg)
+        .padding(.vertical, Space.md)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.hairline, lineWidth: 1)
+                .stroke(Color.separator, lineWidth: 1)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+        .padding(.horizontal, Space.screen)
+        .padding(.bottom, Space.md)
     }
 
     private func key(_ colour: Color, _ label: String) -> some View {
         HStack(spacing: 5) {
             Circle().fill(colour).frame(width: 7, height: 7)
             Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Color.bone.opacity(0.5))
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 
@@ -218,7 +218,7 @@ private struct MapCanvas: View, Animatable {
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize, time: Double) {
-        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.ground))
+        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.backdrop))
         guard let paths else { return }
         let projector = MapProjector(camera: camera, size: size)
 
@@ -228,18 +228,18 @@ private struct MapCanvas: View, Animatable {
         land.translateBy(x: -camera.centre.x, y: -camera.centre.y)
         let hair = 1.0 / projector.scale
 
-        land.fill(paths.context, with: .color(Color(red: 0.058, green: 0.068, blue: 0.063)))
-        land.fill(paths.england, with: .color(Color(red: 0.090, green: 0.107, blue: 0.098)))
+        land.fill(paths.context, with: .color(Terrain.neighbour))
+        land.fill(paths.england, with: .color(Terrain.land))
         let detail = 1 - min(max((projector.milesPerPoint - 0.18) / 0.55, 0), 1)
         if detail > 0.01 {
             land.stroke(paths.divisions,
-                        with: .color(Color(red: 0.17, green: 0.21, blue: 0.19).opacity(detail)),
+                        with: .color(Terrain.division.opacity(detail)),
                         lineWidth: hair)
         }
         land.stroke(paths.england,
-                    with: .color(Color(red: 0.26, green: 0.34, blue: 0.30)), lineWidth: hair * 1.2)
+                    with: .color(Terrain.coast), lineWidth: hair * 1.2)
         land.stroke(paths.context,
-                    with: .color(Color(red: 0.12, green: 0.15, blue: 0.14)), lineWidth: hair)
+                    with: .color(Terrain.neighbourCoast), lineWidth: hair)
 
         // Clubs, quiet ones first so a club with a delivery is never hidden
         // behind one without.
@@ -252,8 +252,8 @@ private struct MapCanvas: View, Animatable {
             let progress = entrance(share: Double(i) / Double(max(quiet.count - 1, 1)))
             guard progress > 0.01 else { continue }
             let r = 3.0 * progress
-            context.fill(circle(point, r + 1.2), with: .color(.ground.opacity(0.9 * progress)))
-            context.fill(circle(point, r), with: .color(.bone.opacity(0.34 * progress)))
+            context.fill(circle(point, r + 1.2), with: .color(.backdrop.opacity(0.9 * progress)))
+            context.fill(circle(point, r), with: .color(.textPrimary.opacity(0.34 * progress)))
         }
 
         for club in loud {
@@ -267,12 +267,12 @@ private struct MapCanvas: View, Animatable {
             let halo = 13.0 + phase * 2.6
             let isSelected = club.id == selectedID
 
-            context.fill(circle(point, halo), with: .color(.pitch.opacity(0.10 * progress)))
-            context.fill(circle(point, 8.4), with: .color(.pitch.opacity(0.22 * progress)))
-            context.fill(circle(point, 5.6 + 1.2), with: .color(.ground.opacity(progress)))
-            context.fill(circle(point, 5.6), with: .color(.pitch.opacity(progress)))
+            context.fill(circle(point, halo), with: .color(.seam.opacity(0.10 * progress)))
+            context.fill(circle(point, 8.4), with: .color(.seam.opacity(0.22 * progress)))
+            context.fill(circle(point, 5.6 + 1.2), with: .color(.backdrop.opacity(progress)))
+            context.fill(circle(point, 5.6), with: .color(.seam.opacity(progress)))
             if isSelected {
-                context.stroke(circle(point, 15), with: .color(.bone.opacity(0.85)), lineWidth: 2)
+                context.stroke(circle(point, 15), with: .color(.textPrimary.opacity(0.85)), lineWidth: 2)
             }
         }
     }

@@ -58,7 +58,7 @@ private struct CardView: View {
 
     var body: some View {
         ZStack {
-            Color.ground
+            Color.backdrop
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -87,16 +87,19 @@ private struct CardView: View {
                 Spacer()
 
                 HStack(alignment: .lastTextBaseline, spacing: 16) {
+                    // Sizes here are canvas pixels on a fixed 1080x1920
+                    // composition, not the app's type scale — a 44pt heading
+                    // would be a speck on a phone-sized thumbnail.
                     Text(speed?.formatted ?? "—")
-                        .font(.system(size: 250, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white)
+                        .font(.condensed(ExportSize.hero).monospacedDigit())
+                        .foregroundStyle(Color.flame)
                     VStack(alignment: .leading, spacing: -6) {
-                        Text("km/h")
-                            .font(.system(size: 66, weight: .bold))
-                            .foregroundStyle(Color.pitchLight)
+                        Text(speed?.unit ?? "mph")
+                            .font(.condensed(ExportSize.unit))
+                            .foregroundStyle(Color.flame.opacity(0.8))
                         Text("hand speed at release")
-                            .font(.system(size: 30, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .font(.system(size: ExportSize.body, weight: .medium))
+                            .foregroundStyle(Color.textSecondary)
                     }
                     Spacer()
                 }
@@ -105,33 +108,34 @@ private struct CardView: View {
                     ForEach(supporting) { m in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(m.label)
-                                .font(.system(size: 24, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.5))
+                                .font(.system(size: ExportSize.caption, weight: .medium))
+                                .foregroundStyle(Color.textSecondary)
                             HStack(alignment: .lastTextBaseline, spacing: 5) {
                                 Text(m.formatted)
-                                    .font(.system(size: 46, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(.white)
+                                    .font(.condensed(ExportSize.title).monospacedDigit())
+                                    .foregroundStyle(Color.textPrimary)
                                 Text(m.unit)
-                                    .font(.system(size: 24))
-                                    .foregroundStyle(.white.opacity(0.45))
+                                    .font(.system(size: ExportSize.caption))
+                                    .foregroundStyle(Color.textSecondary)
                             }
                         }
                         .padding(22)
-                        .background(Color.elevated.opacity(0.92),
-                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(Color.surface,
+                                    in: RoundedRectangle(cornerRadius: Radius.card,
+                                                         style: .continuous))
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(.top, 26)
 
                 HStack(spacing: 12) {
-                    Circle().fill(Color.ball).frame(width: 22, height: 22)
+                    Circle().fill(Color.seam).frame(width: 22, height: 22)
                     Text("BowlIQ")
-                        .font(.system(size: 36, weight: .bold))
-                        .foregroundStyle(.white)
+                        .font(.condensed(ExportSize.wordmark))
+                        .foregroundStyle(Color.textPrimary)
                     Text("· measured on a phone")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .font(.system(size: ExportSize.body))
+                        .foregroundStyle(Color.textSecondary)
                     Spacer()
                 }
                 .padding(.top, 40)
@@ -139,7 +143,7 @@ private struct CardView: View {
             .padding(.horizontal, 64)
             .padding(.bottom, 110)
             .background(alignment: .bottom) {
-                LinearGradient(colors: [.clear, Color.ground.opacity(0.85), Color.ground],
+                LinearGradient(colors: [.clear, Color.backdrop.opacity(0.85), Color.backdrop],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 1150)
                     .frame(maxHeight: .infinity, alignment: .bottom)

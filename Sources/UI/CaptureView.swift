@@ -16,7 +16,7 @@ struct CaptureView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.backdrop.ignoresSafeArea()
             CameraPreview(controller: camera).ignoresSafeArea()
 
             VStack {
@@ -25,8 +25,8 @@ struct CaptureView: View {
                 guideText
                 shutter
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
+            .screenPadding()
+            .padding(.bottom, Space.xxl)
         }
         .task { await camera.start() }
         .onDisappear { camera.stop() }
@@ -39,33 +39,33 @@ struct CaptureView: View {
         HStack {
             Button { camera.stop(); onCancel() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
                     .frame(width: 38, height: 38)
-                    .background(.black.opacity(0.45), in: Circle())
+                    .background(Color.backdrop.opacity(0.55), in: Circle())
             }
             .buttonStyle(.plain)
             Spacer()
             if let label = camera.formatLabel {
                 Text(label)
-                    .font(.readout(12, .semibold))
-                    .foregroundStyle(Color.tele)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(.black.opacity(0.45), in: Capsule())
+                    .font(.figure(TypeSize.caption))
+                    .foregroundStyle(Color.flame)
+                    .padding(.horizontal, Space.md).padding(.vertical, Space.sm)
+                    .background(Color.backdrop.opacity(0.55), in: Capsule())
             }
         }
-        .padding(.top, 8)
+        .padding(.top, Space.sm)
     }
 
     private var guideText: some View {
         Text(camera.recording
              ? "Recording"
              : "Stand side-on to the bowler, whole body in frame.")
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(camera.recording ? Color.ball : .white.opacity(0.85))
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(.black.opacity(0.45), in: Capsule())
-            .padding(.bottom, 18)
+            .font(.caption)
+            .foregroundStyle(camera.recording ? Color.seam : Color.textPrimary)
+            .padding(.horizontal, Space.md).padding(.vertical, Space.sm)
+            .background(Color.backdrop.opacity(0.55), in: Capsule())
+            .padding(.bottom, Space.lg)
     }
 
     private var shutter: some View {
@@ -73,9 +73,9 @@ struct CaptureView: View {
             if camera.recording { camera.stopRecording() } else { camera.startRecording() }
         } label: {
             ZStack {
-                Circle().stroke(.white, lineWidth: 4).frame(width: 74, height: 74)
+                Circle().stroke(Color.textPrimary, lineWidth: 4).frame(width: 76, height: 76)
                 RoundedRectangle(cornerRadius: camera.recording ? 6 : 30, style: .continuous)
-                    .fill(Color.ball)
+                    .fill(Color.seam)
                     .frame(width: camera.recording ? 30 : 60,
                            height: camera.recording ? 30 : 60)
             }

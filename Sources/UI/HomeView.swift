@@ -11,17 +11,17 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 masthead
                 actions
                 heightRow
                 note
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 40)
+            .screenPadding()
+            .padding(.top, Space.sm)
+            .padding(.bottom, Space.xxl)
         }
-        .background(Color.ground.ignoresSafeArea())
+        .background(Color.backdrop.ignoresSafeArea())
         .scrollIndicators(.hidden)
         .fullScreenCover(isPresented: $showingCamera) {
             CaptureView { url in
@@ -32,6 +32,8 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showingHeight) { HeightSheet() }
+        .sensoryFeedback(.impact(weight: .medium), trigger: showingCamera)
+        .sensoryFeedback(.success, trigger: importing) { was, now in was && !now }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             importing = true
@@ -42,41 +44,43 @@ struct HomeView: View {
     // MARK: - Pieces
 
     private var masthead: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.md) {
             ReleaseMark(pose: model.heroPose)
                 .frame(height: 250)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 10)
+                .padding(.top, Space.md)
 
             Text("BowlIQ")
-                .font(.display(34))
-                .foregroundStyle(Color.bone)
+                .font(.hero)
+                .foregroundStyle(Color.textPrimary)
 
             Text("Film a delivery. Get your speed, your action and a clip worth posting.")
-                .font(.system(size: 15))
-                .foregroundStyle(Color.bone.opacity(0.6))
+                .font(.body)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var actions: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Space.md) {
             Button { showingCamera = true } label: {
                 Label("Film a delivery", systemImage: "video.fill")
             }
-            .buttonStyle(PitchButtonStyle())
+            .buttonStyle(FilmButtonStyle())
 
             PhotosPicker(selection: $photoItem, matching: .videos, photoLibrary: .shared()) {
-                Label(importing ? "Loading clip…" : "Analyse a clip",
+                Label(importing ? "Loading clip" : "Analyse a clip",
                       systemImage: "square.and.arrow.down")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.bone)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .background(Color.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.vertical, Space.lg)
+                    .background(Color.elevated,
+                                in: RoundedRectangle(cornerRadius: Radius.button,
+                                                     style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color.hairline, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                            .stroke(Color.separator, lineWidth: 1)
                     }
             }
             .disabled(importing)
@@ -86,23 +90,23 @@ struct HomeView: View {
     private var note: some View {
         Text("Everything runs on this phone. Nothing is uploaded, and it works "
              + "with no signal at all.")
-            .font(.system(size: 12))
-            .foregroundStyle(Color.bone.opacity(0.35))
+            .font(.caption)
+            .foregroundStyle(Color.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private var heightRow: some View {
         Button { showingHeight = true } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.md) {
                 Image(systemName: "ruler")
                 Text("Your height: \(Int(model.statureCM)) cm")
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.xs)
                 Text("Change")
-                    .foregroundStyle(Color.pitchLight)
+                    .foregroundStyle(Color.seam)
             }
-            .font(.system(size: 13))
-            .foregroundStyle(Color.bone.opacity(0.55))
-            .panel(13)
+            .font(.subheadline)
+            .foregroundStyle(Color.textSecondary)
+            .card(Space.lg)
         }
         .buttonStyle(.plain)
     }
@@ -121,10 +125,9 @@ struct HomeView: View {
 
 /// The mark: the release position, turning.
 ///
-/// Not an illustration of a cricket ball — the house rules rule out clip-art,
-/// and this is better than an illustration anyway. It is a real bowler's real
-/// release, read off a real clip in three dimensions, turning slowly so the
-/// first thing anyone sees is the thing the app does.
+/// Not an illustration of a cricket ball — a real bowler's real release, read
+/// off a real clip in three dimensions, turning slowly so the first thing
+/// anyone sees is the thing the app does.
 struct ReleaseMark: View {
     let pose: Pose3D?
     @State private var yaw: Double = 0.3
@@ -152,34 +155,34 @@ struct HeightSheet: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Space.lg) {
                 Text("Every distance here is measured against you.")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.bone)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
                 Text("There is no radar and no calibration card. The app works out how "
                      + "far things moved by comparing them to your height in the frame, "
                      + "so this is the one number it needs from you.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.bone.opacity(0.6))
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack {
+                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text("\(Int(model.statureCM))")
-                        .font(.readout(40, .bold))
-                        .foregroundStyle(Color.pitchLight)
+                        .font(.hero)
+                        .foregroundStyle(Color.flame)
                     Text("cm")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.bone.opacity(0.5))
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Slider(value: $model.statureCM, in: 140...215, step: 1)
-                    .tint(Color.pitch)
+                    .tint(Color.seam)
 
                 Spacer()
                 Button("Done") { dismiss() }
-                    .buttonStyle(PitchButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle())
             }
-            .padding(20)
-            .background(Color.ground.ignoresSafeArea())
+            .padding(Space.xl)
+            .background(Color.backdrop.ignoresSafeArea())
             .navigationTitle("Your height")
             .navigationBarTitleDisplayMode(.inline)
         }

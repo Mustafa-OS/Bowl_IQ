@@ -27,8 +27,8 @@ nonisolated struct Post: Identifiable, Hashable, Sendable {
     let clipExtension: String
     let bowler: String
     let note: String
-    /// Hand speed at release, km/h, as the app measured it.
-    let speedKMH: Int
+    /// Hand speed at release, mph, as the app measured it from this clip.
+    let speedMPH: Int
 
     var videoURL: URL? {
         Bundle.main.url(forResource: clipID, withExtension: clipExtension)
@@ -118,13 +118,13 @@ nonisolated enum Clubs {
     /// number on it was measured by this app from that clip.
     static let posts: [Post] = [
         .init(id: "p-imperial", clubID: "imperial", clipID: "nets", clipExtension: "mov",
-              bowler: "Mustafa", note: "Indoor nets, right-arm seam", speedKMH: 102),
+              bowler: "Mustafa", note: "Indoor nets, right-arm seam", speedMPH: 63),
         .init(id: "p-hatfield", clubID: "hatfieldheath", clipID: "hatfield",
               clipExtension: "mp4", bowler: "Hatfield Heath 1st XI",
-              note: "Saturday league, filmed from square", speedKMH: 50),
+              note: "Saturday league, filmed from square", speedMPH: 31),
         .init(id: "p-lancs", clubID: "lancashire", clipID: "parry", clipExtension: "mp4",
               bowler: "Lancashire left-arm spin", note: "County T20, from the boundary",
-              speedKMH: 25),
+              speedMPH: 16),
     ]
 
     static func club(_ id: String) -> Club? { all.first { $0.id == id } }
