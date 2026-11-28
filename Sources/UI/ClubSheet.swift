@@ -99,15 +99,26 @@ struct PostCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                LoopingPlayer(player: player)
-                    // Four by five, the shape a feed gives a portrait post.
-                    // Nine by sixteen at full width is taller than the screen
-                    // and pushes the controls off the bottom.
-                    .aspectRatio(4.0 / 5.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.card,
-                                                      topTrailingRadius: Radius.card,
-                                                      style: .continuous))
+                ZStack {
+                    // A still of this clip, under the player at all times.
+                    // The player shows nothing until it has decoded a frame,
+                    // and nothing on a black page is a black rectangle where
+                    // the cricket should be.
+                    if let url = post.videoURL {
+                        ClipThumbnail(url: url, seconds: post.releaseTime ?? 0.8)
+                    }
+                    LoopingPlayer(player: player)
+                }
+                // Four by five, the shape a feed gives a portrait post.
+                // Nine by sixteen at full width is taller than the screen
+                // and pushes the controls off the bottom. Width first, then
+                // the ratio: ask for the ratio of content that has no size
+                // of its own and it has nothing to be a ratio of.
+                .frame(maxWidth: .infinity)
+                .aspectRatio(4.0 / 5.0, contentMode: .fit)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.card,
+                                                  topTrailingRadius: Radius.card,
+                                                  style: .continuous))
 
                 SpeedLabel(mph: Double(post.speedMPH), size: TypeSize.title)
                     .padding(.horizontal, Space.md)
@@ -187,15 +198,7 @@ struct PostCard: View {
         new.actionAtItemEnd = .none
         player = new
         Task {
-            // HDR phone clips render blown out without this.
-            let asset = AVURLAsset(url: url)
-            if let composition = try? await AVMutableVideoComposition
-                .videoComposition(withPropertiesOf: asset) {
-                composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-                composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
-                composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
-                item.videoComposition = composition
-            }
+            item.videoComposition = await VideoTone.composition(for: url)
             // Playing before the item is ready leaves the layer blank.
             for _ in 0..<80 {
                 if item.status == .readyToPlay { break }
