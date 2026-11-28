@@ -16,7 +16,8 @@ struct BowlIQApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var screen = Screen.discover
+    @State private var screen: Screen =
+        ProcessInfo.processInfo.arguments.contains("-analyse") ? .analyse : .discover
 
     /// Named Screen, not Tab: SwiftUI has its own Tab and the two collide.
     enum Screen: Hashable { case discover, analyse }

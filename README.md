@@ -9,10 +9,10 @@ release frame, your own skeleton and the number burned into it, ready for the sh
 sheet.
 
 <p align="left">
-  <img src="docs/home.png" width="230">
-  <img src="docs/results.png" width="230">
-  <img src="docs/pose3d.png" width="230">
-  <img src="docs/share-clip.png" width="230">
+  <img src="docs/map.png" width="215">
+  <img src="docs/club.png" width="215">
+  <img src="docs/results.png" width="215">
+  <img src="docs/pose3d.png" width="215">
 </p>
 
 ---
@@ -34,11 +34,25 @@ the phone.
 
 ## The loop
 
-A club cricketer has never seen their own release frame with a number on it. That is
-the whole growth mechanism: the output isn't a report, it's a nine-by-sixteen clip
-with a number big enough to read at thumbnail size and *"How fast do you bowl?"* under
-the wordmark. You post it. Your mates want theirs. Nobody downloads an analysis tool;
-plenty of people download the thing that made the clip their mate posted.
+**The app opens on a map of the country.** 32 cricket clubs, from Imperial and the
+Essex league sides the sample clips actually came from up to the county grounds. Three
+of them glow, because three of them have a delivery posted. Tap one and you get the
+clip looping, the speed it measured, a like and a share.
+
+The other twenty-nine sit quiet, and that is the pitch as much as the three that
+don't. An empty club is an invitation — nobody is the first person to post from
+Spencer CC twice.
+
+Share runs the real pipeline and hands back a vertical clip: the delivery slowed to
+half speed, the skeleton and the numbers burned in, and **"BowlIQ · Imperial College
+CC — How fast do you bowl?"** along the bottom. A number on its own is a brag. A
+number with a club under it is a challenge to everyone else at that club.
+
+A club cricketer has never seen their own release frame with a number on it. Nobody
+downloads an analysis tool; plenty of people download the thing that made the clip
+their mate posted.
+
+<p align="left"><img src="docs/share-clip.png" width="260"></p>
 
 ## How the measurement works
 
@@ -105,7 +119,7 @@ Needs Xcode 16+ and iOS 18. A real device for live capture and for analysing you
 clips; the Simulator for everything else.
 
 Launch arguments, for demos and screenshots: `-sample nets|hatfield|parry`, `-3d`,
-`-export`, `-list`.
+`-export`, `-club <id>`, `-share`, `-analyse`.
 
 ## Where the thinking came from
 

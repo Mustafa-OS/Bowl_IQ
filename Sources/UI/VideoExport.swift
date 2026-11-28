@@ -24,7 +24,11 @@ enum VideoExport {
     /// Posted clips of a delivery want to be slow enough to see.
     static let slowdown = 2.0
 
-    static func render(analysis: Analysis,
+    /// `credit` is the club the delivery came from. It goes on the clip
+    /// because that is what makes the loop social rather than personal: a
+    /// number is a brag, a number with a club under it is a challenge to
+    /// everyone else at that club.
+    static func render(analysis: Analysis, credit: String? = nil,
                        progress: @MainActor @escaping (Double) -> Void) async -> URL? {
         let kin = analysis.kinematics
         let asset = AVURLAsset(url: analysis.videoURL)
@@ -86,7 +90,7 @@ enum VideoExport {
         reader.startReading()
 
         let painter = Painter(analysis: analysis, width: width, height: height,
-                              range: start...end, orientation: orientation)
+                              range: start...end, orientation: orientation, credit: credit)
         let ciContext = CIContext()
         let expected = max(Int((end - start) * kin.fps), 1)
         var written = 0
@@ -144,9 +148,11 @@ private final class Painter {
     let crop: CGRect
 
     let orientation: CGImagePropertyOrientation
+    let credit: String?
 
     init(analysis: Analysis, width: Int, height: Int, range: ClosedRange<Double>,
-         orientation: CGImagePropertyOrientation) {
+         orientation: CGImagePropertyOrientation, credit: String?) {
+        self.credit = credit
         self.analysis = analysis
         self.width = width
         self.height = height
@@ -321,6 +327,13 @@ private final class Painter {
         context.fillEllipse(in: CGRect(x: left, y: y + 12, width: 24, height: 24))
         text("BowlIQ", font: .systemFont(ofSize: 40, weight: .bold),
              colour: .white, at: CGPoint(x: left + 40, y: y), in: context)
+        if let credit {
+            let width = "BowlIQ".size(withAttributes: [
+                .font: UIFont.systemFont(ofSize: 40, weight: .bold)]).width
+            text("· \(credit)", font: .systemFont(ofSize: 32, weight: .medium),
+                 colour: UIColor.white.withAlphaComponent(0.55),
+                 at: CGPoint(x: left + 56 + width, y: y + 6), in: context)
+        }
         text("How fast do you bowl?", font: .systemFont(ofSize: 30, weight: .medium),
              colour: UIColor.white.withAlphaComponent(0.5),
              at: CGPoint(x: left, y: y + 58), in: context)

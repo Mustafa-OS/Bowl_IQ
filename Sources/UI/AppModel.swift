@@ -131,7 +131,7 @@ final class AppModel {
 
     /// Render a share clip for a posted delivery, running the real pipeline
     /// rather than handing back the source video.
-    func exportShareClip(url: URL, archiveName: String?,
+    func exportShareClip(url: URL, archiveName: String?, credit: String? = nil,
                          completion: @escaping (URL?) -> Void) async {
         let stature = statureCM / 100
         let clip: PoseExtractor.Clip
@@ -146,7 +146,7 @@ final class AppModel {
                                             statureMetres: stature) else {
             completion(nil); return
         }
-        let made = await VideoExport.render(analysis: result) { _ in }
+        let made = await VideoExport.render(analysis: result, credit: credit) { _ in }
         completion(made)
     }
 
