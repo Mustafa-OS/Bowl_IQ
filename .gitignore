@@ -1,0 +1,5 @@
+# Generated from project.yml by XcodeGen — run `xcodegen generate`.
+BowlIQ.xcodeproj/
+build/
+DerivedData/
+.DS_Store
