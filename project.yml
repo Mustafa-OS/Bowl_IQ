@@ -32,6 +32,9 @@ targets:
         NSPhotoLibraryUsageDescription: >-
           BowlIQ reads the delivery you pick so it can measure your action.
           Clips are analysed on your phone and never uploaded.
+        NSCameraUsageDescription: >-
+          BowlIQ films your delivery and measures it on this phone.
+          Nothing is uploaded.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
