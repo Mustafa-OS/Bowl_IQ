@@ -9,7 +9,7 @@ struct BowlIQApp: App {
             RootView()
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .tint(Color.seam)
+                .tint(Color.ballRed)
         }
     }
 }
@@ -18,7 +18,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         ZStack {
-            Color.backdrop.ignoresSafeArea()
+            PitchBackground()
 
             switch model.stage {
             case .home:
@@ -64,7 +64,7 @@ struct AnalysingView: View {
                     .stroke(Color.separator, lineWidth: 3)
                 Circle()
                     .trim(from: 0, to: model.progress)
-                    .stroke(Color.seam, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .stroke(Color.textPrimary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.spring(response: 0.4, dampingFraction: 0.9),
                                value: model.progress)
@@ -102,7 +102,7 @@ struct FailureView: View {
             Spacer()
             Image(systemName: "exclamationmark.triangle")
                 .font(.title)
-                .foregroundStyle(Color.flame)
+                .foregroundStyle(Color.gold)
             Text("Couldn't measure this one")
                 .font(.title)
                 .foregroundStyle(Color.textPrimary)

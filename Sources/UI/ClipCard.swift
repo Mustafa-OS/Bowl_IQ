@@ -66,10 +66,10 @@ struct ClipCard: View {
                 HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
                     Text("\(item.speedMPH)")
                         .font(.figure(TypeSize.hero))
-                        .foregroundStyle(Color.flame)
+                        .foregroundStyle(Color.gold)
                     Text("mph")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.flame.opacity(0.8))
+                        .foregroundStyle(Color.gold.opacity(0.8))
                 }
             }
             Spacer(minLength: 72)
@@ -96,7 +96,7 @@ struct ClipCard: View {
                 VStack(spacing: Space.xs) {
                     Image(systemName: liked ? "heart.fill" : "heart")
                         .font(.system(size: 30))
-                        .foregroundStyle(liked ? Color.seam : Color.textPrimary)
+                        .foregroundStyle(liked ? Color.ballRed : Color.textPrimary)
                         .symbolEffect(.bounce, value: liked)
                     Text("\(likes)")
                         .font(.caption.weight(.semibold))
@@ -205,11 +205,11 @@ struct HeartBurst: View {
         GeometryReader { _ in
             Image(systemName: "heart.fill")
                 .font(.system(size: 96))
-                .foregroundStyle(Color.seam)
+                .foregroundStyle(Color.ballRed)
                 .scaleEffect(scale)
                 .opacity(opacity)
                 .offset(x: at.x - 48, y: at.y - 48 + lift)
-                .shadow(color: Color.seam.opacity(0.5), radius: 20)
+                .shadow(color: Color.ballRed.opacity(0.5), radius: 20)
         }
         .onAppear {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { scale = 1.1 }

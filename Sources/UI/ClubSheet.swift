@@ -8,7 +8,7 @@ struct MastheadBar: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-            Circle().fill(Color.seam)
+            Circle().fill(Color.ballRed)
                 .frame(width: 12, height: 12)
                 .alignmentGuide(.firstTextBaseline) { $0.height * 0.85 }
             Text("BowlIQ")
@@ -23,7 +23,7 @@ struct MastheadBar: View {
         }
         .screenPadding()
         .padding(.vertical, Space.md)
-        .background(.ultraThinMaterial)
+        .floatingGlass(in: Rectangle())
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.separator).frame(height: 1)
         }
@@ -55,7 +55,7 @@ struct ClubSheet: View {
             .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
-        .background(Color.backdrop)
+        .pitchBackground()
     }
 
     private var header: some View {
@@ -136,7 +136,7 @@ struct PostCard: View {
                             .foregroundStyle(liked ? Color.textPrimary : Color.textSecondary)
                             .padding(.horizontal, Space.md)
                             .padding(.vertical, Space.sm)
-                            .background(liked ? Color.seam : Color.elevated, in: Capsule())
+                            .background(liked ? Color.ballRed : Color.elevated, in: Capsule())
                             .scaleEffect(liked ? 1.04 : 1)
                             .animation(.spring(response: 0.3, dampingFraction: 0.55),
                                        value: liked)
@@ -278,8 +278,7 @@ struct PostStrip: View {
             .frame(maxWidth: 140, alignment: .leading)
         }
         .padding(Space.sm)
-        .background(.ultraThinMaterial,
-                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .floatingGlass(in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .stroke(Color.separator, lineWidth: 1)
