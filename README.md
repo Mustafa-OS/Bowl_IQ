@@ -1,71 +1,49 @@
-# BowlIQ for iOS
+# BowlIQ
 
-**The social network for cricketers, built on a number nobody could get before.**
+An iPhone app that measures how fast you bowl from an ordinary phone video, on the phone, in a few seconds. Every delivery becomes a post with your speed, your action drawn over the release frame, and your club.
 
-Strava has your run. Every cricketer in the country bowls, and none of them knows how
-fast. BowlIQ measures it from an ordinary phone video — on the phone, in seconds — and
-turns every delivery into something worth posting.
+Swift · SwiftUI · Vision · ActivityKit · WatchKit · AVFoundation
 
-<p align="left">
-  <img src="docs/home.png" width="215">
-  <img src="docs/map.png" width="215">
-  <img src="docs/results.png" width="215">
-  <img src="docs/pose3d.png" width="215">
+[![BowlIQ demo video](docs/demo.jpg)](https://github.com/Mustafa-OS/Bowl_IQ/releases/download/media/BowlIQ-demo.mp4)
+
+**[Watch the 60-second demo](https://github.com/Mustafa-OS/Bowl_IQ/releases/download/media/BowlIQ-demo.mp4)**
+
+<p>
+  <img src="docs/home.png" width="200">
+  <img src="docs/map.png" width="200">
+  <img src="docs/results.png" width="200">
+  <img src="docs/pose3d.png" width="200">
 </p>
 
----
+## What it does
 
-## The feed
+- Film a ball and get the speed, the front knee angle and the release time.
+- A feed of deliveries from other bowlers, and a map of clubs that shows the fastest ball at each.
+- A share card for each ball that asks "Can you beat 63 mph?" with your club underneath.
+- Nets mode: prop the phone up, bowl an over in one take, and it cuts out each ball. Your ball count and speed show on the Lock Screen, the Dynamic Island and your Apple Watch.
 
-The app opens on a feed of deliveries. Each post is one ball: the bowler, their club,
-the speed with the front knee angle and release time beside it, then a strip you push
-sideways — a map of where it was bowled, the clip, and the release frame with the
-action drawn on it, bowling arm in gold and front leg in red. Story rings along the
-top show who bowled most recently. Double tap to like.
+## How it works
 
-Behind it is a map of 92 clubs, Truro to Edinburgh. Clubs with a delivery glow gold
-and grow their speed as you zoom in. The rest are an invitation — nobody is the first
-person to post from Spencer CC twice.
+Everything runs on the phone, so it works in flight mode and no video leaves the device.
 
-## The card that travels
+- Vision finds the bowler's body in each frame, with a zoomed second pass when they're small in shot.
+- The bowler's own height sets the scale, so the app needs no markers on the pitch.
+- Speed comes two ways and it keeps the better one: how far the hand moves between frames, and arm speed times arm length (v = ωr).
+- A 3D body pose at release (`VNDetectHumanBodyPose3DRequest`) gives the action from an angle the camera didn't see.
 
-Share hands back a 1080 × 1920 card: the release frame with the skeleton on it, one
-enormous number, your club, your place in the field, and **"Can you beat 63 mph?"**
+## Limits
 
-A number on its own is a brag. A number with a club under it and a question after it
-is a challenge to everyone else at that club. Nobody downloads an analysis tool;
-plenty of people download the thing that made the clip their mate posted.
+The speed is how fast your bowling hand is moving as the ball leaves it, so it's an estimate, not a radar reading. At 30 frames a second it's rough, and 60 is noticeably steadier. The feed, the profiles and the club map use sample data, because there's no server yet.
 
-## Nets Mode
-
-Prop the phone at the net and bowl an over. It records one continuous take, spots each
-delivery as it happens — wrist above the head, then back down — cuts that ball out,
-measures it, and watches for the next. Six balls, six clips, fastest marked, hands
-free throughout. Your ball count, last speed and session best go to the Lock Screen,
-the Dynamic Island and your Apple Watch, so you can read them from your mark.
-
-## On the phone
-
-Every number comes from Vision and the Neural Engine, on the handset. It works in
-flight mode, and no clip leaves the device.
-
-**Vision body pose** per frame, with a zoomed second pass when the bowler is small in
-shot · **3D body pose** at release, the view a single camera can never give you ·
-**AVFoundation** recording and reading one session at once · **ActivityKit** and
-**WatchConnectivity** · **AVAssetWriter** to burn the telestration into a vertical clip.
-
-**The bowler is the ruler** — the app knows your height, finds it in the frame per
-frame, and everything else is arithmetic. Pace comes from two routes and the better
-wins: the hand's frame-to-frame speed, and arm speed times arm length (*v = ωr*),
-which reads the whole limb and stays clear through a fast arm.
-
-## Running it
+## Run it
 
 ```bash
-brew install xcodegen      # the Xcode project is generated from project.yml
+brew install xcodegen
 xcodegen generate && open BowlIQ.xcodeproj
 ```
 
-Xcode 16+, iOS 18. Launch arguments: `-tab discover|map|history|profile`, `-film`,
-`-nets`, `-watch`, `-story`, `-sample nets|hatfield|parry`. `Tools/ingest.sh` runs the
-same pipeline from the command line.
+Needs Xcode 16 or later and iOS 18. `Tools/ingest.sh` runs the same analysis on a video from the command line.
+
+---
+
+<sub>Built by <b>Mustafa Suleman</b>, MEng Design Engineering, Imperial College London · <a href="https://github.com/Mustafa-OS">More projects</a> · <a href="https://www.linkedin.com/in/mustafaosuleman/">LinkedIn</a></sub>
